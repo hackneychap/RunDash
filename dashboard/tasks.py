@@ -6,6 +6,7 @@ import datetime
 import shutil
 import glob
 import sys
+from datetime import datetime as dt, timedelta
 from django.conf import settings
 from django_q.tasks import async_task
 from .models import RunActivity
@@ -123,6 +124,21 @@ def sync_garmin_data():
 
     cmd = [python_exec, garmindb_cli, "--download", "--activities", "--latest"]
 
+    # 1. PRE-FLIGHT AUTH CHECK — delete stale Garmin token to force re-auth
+    token_path = os.path.expanduser("~/.GarminDb/garmin_tokens.json")
+    if os.path.exists(token_path):
+        age = dt.now() - dt.fromtimestamp(os.path.getmtime(token_path))
+        if age > timedelta(days=7):
+            os.remove(token_path)
+            print(f"Garmin token stale ({age.days} days), forcing re-auth")
+
+    # 2. CLEAN STRAY JSON — remove stray GarminDB metadata that tricks GarminDB into skipping downloads
+    for f in glob.glob(os.path.join(ACTIVITIES_DIR, "*.json")):
+        try:
+            os.remove(f)
+        except OSError:
+            pass
+
     print(f"Starting download command: {cmd}")
     try:
         # Run download process
@@ -148,6 +164,13 @@ def sync_garmin_data():
     pending_files = glob.glob(os.path.join(STAGING_DIR, "*.fit"))
     if not pending_files:
         print("No new files to process.")
+        # 3. LOUD FAILURE — 0 downloads + newest activity > 7 days old → auth likely expired
+        newest = RunActivity.objects.order_by('-date').first()
+        if newest is None or (dt.now().date() - newest.date) > timedelta(days=7):
+            msg = f"0 downloads + newest activity {newest.date if newest else 'none'} — auth likely expired"
+            print(msg)
+            _write_lock_status({"status": "failed", "error": msg})
+            return
         if _is_testing():
             finalize_garmin_import()
         else:

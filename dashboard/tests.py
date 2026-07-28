@@ -48,9 +48,10 @@ class TriggerSyncViewTests(TestCase):
         self.assertIn('Syncing with Garmin', response.content.decode())
 
 class SyncTaskTests(TestCase):
+    @patch('dashboard.tasks.glob.glob')
     @patch('dashboard.tasks.subprocess.run')
     @patch('dashboard.tasks.sqlite3.connect')
-    def test_sync_garmin_data_imports_elevation_gain(self, mock_connect, mock_subprocess):
+    def test_sync_garmin_data_imports_elevation_gain(self, mock_connect, mock_subprocess, mock_glob):
         # Mock environment variables
         with patch.dict('os.environ', {'GARMIN_USERNAME': 'test', 'GARMIN_PASSWORD': 'test'}):
             # Setup mock SQLite connection
@@ -75,6 +76,8 @@ class SyncTaskTests(TestCase):
                 'ascent': 120.5
             }
             mock_cursor.fetchall.return_value = [mock_row]
+            # Return a fake FIT file so the import path proceeds instead of hitting S1 guard
+            mock_glob.return_value = ['/fake/path/activities/12345.fit']
 
             # Mock os.path.exists selectively for db file
             orig_exists = os.path.exists
@@ -112,3 +115,33 @@ class SyncTaskTests(TestCase):
 
             # Verify the mock was actually called
             mock_subprocess.assert_called_once()
+
+    @patch('dashboard.tasks.RunActivity.objects')
+    @patch('dashboard.tasks.glob.glob')
+    @patch('dashboard.tasks.subprocess.run')
+    def test_sync_garmin_data_s1_guard_fails_on_stale_auth(self, mock_subprocess, mock_glob, mock_runactivity_objects):
+        """
+        S1 guard: when 0 FIT files downloaded AND newest RunActivity is > 7 days old,
+        the task must write a 'failed' lock status (not success) — simulating the
+        6-week freeze caused by stale GarminDB OAuth token + stray .json files.
+        """
+        import subprocess
+
+        # subprocess.run succeeds (download ran) but glob finds no new .fit files
+        mock_subprocess.return_value = MagicMock()
+        mock_glob.return_value = []
+
+        # Mock the newest RunActivity to be > 7 days old (stale DB)
+        mock_old_activity = MagicMock()
+        mock_old_activity.date = (datetime.date.today() - datetime.timedelta(days=10))
+        mock_runactivity_objects.order_by.return_value.first.return_value = mock_old_activity
+
+        with patch.dict('os.environ', {'GARMIN_USERNAME': 'test', 'GARMIN_PASSWORD': 'test'}):
+            with patch('dashboard.tasks._write_lock_status') as mock_write_lock:
+                sync_garmin_data()
+
+                # Must write failed status, not success
+                mock_write_lock.assert_called_once()
+                call_args = mock_write_lock.call_args[0][0]
+                self.assertEqual(call_args['status'], 'failed')
+                self.assertIn('auth likely expired', call_args['error'])
