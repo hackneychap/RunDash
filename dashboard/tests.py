@@ -1,7 +1,8 @@
-from django.test import TestCase
+from django.test import TestCase, Client
+from django.urls import reverse
 import datetime
 import os
-from .models import RunActivity
+from .models import RunActivity, ARace, TrainingBlock
 
 class RunActivityModelTests(TestCase):
     def test_elevation_gain_field_can_be_saved(self):
@@ -145,3 +146,270 @@ class SyncTaskTests(TestCase):
                 call_args = mock_write_lock.call_args[0][0]
                 self.assertEqual(call_args['status'], 'failed')
                 self.assertIn('auth likely expired', call_args['error'])
+
+
+# -------------------------------------------------------------------
+# Part B — link_runs_to_block
+# -------------------------------------------------------------------
+from .signals import link_runs_to_block
+
+
+class LinkRunsToBlockTests(TestCase):
+    def setUp(self):
+        # Create an A Race and Training Block
+        self.race = ARace.objects.create(
+            name="London Marathon 2026",
+            date=datetime.date(2026, 4, 26),
+        )
+        self.block = TrainingBlock.objects.create(
+            a_race=self.race,
+            name="London Marathon Block",
+            start_date=datetime.date(2026, 1, 5),
+            end_date=datetime.date(2026, 4, 26),
+        )
+
+    def test_run_inside_block_date_range_gets_linked(self):
+        """Run inside block date range, currently unlinked → gets linked to that block."""
+        run = RunActivity.objects.create(
+            activity_id="run_inside_block",
+            date=datetime.date(2026, 2, 15),
+            distance_km=10.0,
+            duration_minutes=60.0,
+        )
+        self.assertIsNone(run.training_block)
+
+        linked = link_runs_to_block(self.block)
+
+        run.refresh_from_db()
+        self.assertEqual(run.training_block, self.block)
+        self.assertEqual(linked, 1)
+
+    def test_run_already_correctly_linked_is_idempotent(self):
+        """Run already correctly linked → idempotent (run.training_block unchanged)."""
+        other_race = ARace.objects.create(
+            name="Other Race",
+            date=datetime.date(2026, 6, 1),
+        )
+        other_block = TrainingBlock.objects.create(
+            a_race=other_race,
+            name="Other Block",
+            start_date=datetime.date(2026, 3, 1),
+            end_date=datetime.date(2026, 6, 1),
+        )
+        run = RunActivity.objects.create(
+            activity_id="run_already_linked",
+            date=datetime.date(2026, 2, 15),
+            distance_km=10.0,
+            duration_minutes=60.0,
+            training_block=self.block,  # already linked correctly
+        )
+
+        linked = link_runs_to_block(self.block)
+
+        run.refresh_from_db()
+        self.assertEqual(run.training_block, self.block)
+        self.assertEqual(linked, 0)
+
+    def test_run_overlapping_blocks_latest_end_date_wins(self):
+        """Run inside date range, but a different block with later end_date also covers it
+        → run relinked to the 'latest end_date wins' block."""
+        # block ends 2026-04-26; later_block ends 2026-06-01
+        later_race = ARace.objects.create(
+            name="June Race 2026",
+            date=datetime.date(2026, 6, 1),
+        )
+        later_block = TrainingBlock.objects.create(
+            a_race=later_race,
+            name="June Block",
+            start_date=datetime.date(2026, 3, 1),
+            end_date=datetime.date(2026, 6, 1),
+        )
+        run = RunActivity.objects.create(
+            activity_id="run_overlap",
+            date=datetime.date(2026, 3, 15),
+            distance_km=10.0,
+            duration_minutes=60.0,
+            training_block=self.block,  # currently linked to earlier block
+        )
+
+        # link_runs_to_block on the later block should win
+        linked = link_runs_to_block(later_block)
+
+        run.refresh_from_db()
+        self.assertEqual(run.training_block, later_block)
+        self.assertEqual(linked, 1)
+
+    def test_run_outside_block_date_range_ignored(self):
+        """Run outside block date range → ignored (training_block stays None)."""
+        run = RunActivity.objects.create(
+            activity_id="run_outside",
+            date=datetime.date(2025, 12, 1),
+            distance_km=10.0,
+            duration_minutes=60.0,
+        )
+        self.assertIsNone(run.training_block)
+
+        linked = link_runs_to_block(self.block)
+
+        run.refresh_from_db()
+        self.assertIsNone(run.training_block)
+        self.assertEqual(linked, 0)
+
+    def test_dry_run_does_not_save(self):
+        """dry_run=True → nothing saved (run.training_block unchanged)."""
+        run = RunActivity.objects.create(
+            activity_id="run_dry",
+            date=datetime.date(2026, 2, 15),
+            distance_km=10.0,
+            duration_minutes=60.0,
+        )
+        self.assertIsNone(run.training_block)
+
+        linked = link_runs_to_block(self.block, dry_run=True)
+
+        run.refresh_from_db()
+        self.assertIsNone(run.training_block)
+        self.assertEqual(linked, 1)
+
+    def test_block_with_zero_overlapping_runs_returns_zero(self):
+        """Block with zero overlapping runs → returns 0, no errors."""
+        # A block that covers no runs
+        other_race = ARace.objects.create(
+            name="Future Race",
+            date=datetime.date(2027, 4, 26),
+        )
+        empty_block = TrainingBlock.objects.create(
+            a_race=other_race,
+            name="Future Block",
+            start_date=datetime.date(2027, 1, 5),
+            end_date=datetime.date(2027, 4, 26),
+        )
+
+        linked = link_runs_to_block(empty_block)
+
+        self.assertEqual(linked, 0)
+
+
+# -------------------------------------------------------------------
+# Part C — block_create view
+# -------------------------------------------------------------------
+class BlockCreateViewTests(TestCase):
+    def test_post_with_all_required_fields_creates_race_and_block(self):
+        """POST with all required fields filled → creates A Race + Training Block,
+        redirects to block_detail."""
+        race_date = datetime.date(2026, 4, 26)
+        block_start = datetime.date(2026, 1, 5)
+        response = self.client.post(
+            reverse('block_create'),
+            {
+                'race-name': 'London Marathon 2026',
+                'race-date': race_date.isoformat(),
+                'race-goal_time': '',
+                'race-feeling': '',
+                'race-notes': '',
+                'block-name': 'London Block',
+                'block-start_date': block_start.isoformat(),
+                'block-end_date': race_date.isoformat(),
+            }
+        )
+
+        self.assertEqual(ARace.objects.count(), 1)
+        self.assertEqual(TrainingBlock.objects.count(), 1)
+        race = ARace.objects.first()
+        block = TrainingBlock.objects.first()
+        self.assertEqual(block.a_race, race)
+        self.assertRedirects(response, reverse('block_detail', args=[block.id]))
+
+    def test_post_with_blank_fields_auto_fills(self):
+        """POST with blank name, start_date, end_date → auto-fills correctly
+        (name = '{race_name} Block', start = race - 16 weeks, end = race day)."""
+        race_date = datetime.date(2026, 4, 26)
+        response = self.client.post(
+            reverse('block_create'),
+            {
+                'race-name': 'Boston Marathon 2026',
+                'race-date': race_date.isoformat(),
+                'race-goal_time': '',
+                'race-feeling': '',
+                'race-notes': '',
+                'block-name': '',
+                'block-start_date': '',
+                'block-end_date': '',
+            }
+        )
+
+        block = TrainingBlock.objects.first()
+        race = block.a_race
+        self.assertEqual(block.name, 'Boston Marathon 2026 Block')
+        self.assertEqual(block.start_date, race_date - datetime.timedelta(weeks=16))
+        self.assertEqual(block.end_date, race_date)
+        self.assertRedirects(response, reverse('block_detail', args=[block.id]))
+
+    def test_post_with_invalid_data_returns_form_errors(self):
+        """POST with invalid data → returns 200 with form errors, no records created."""
+        response = self.client.post(
+            reverse('block_create'),
+            {
+                'race-name': '',
+                'race-date': 'not-a-date',
+                'race-goal_time': '',
+                'race-feeling': '',
+                'race-notes': '',
+                'block-name': '',
+                'block-start_date': '',
+                'block-end_date': '',
+            }
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'error')
+        self.assertEqual(ARace.objects.count(), 0)
+        self.assertEqual(TrainingBlock.objects.count(), 0)
+
+    def test_post_end_date_before_start_date_returns_form_error(self):
+        """end_date < start_date → form-level error from TrainingBlockForm.clean(), no save."""
+        race_date = datetime.date(2026, 4, 26)
+        response = self.client.post(
+            reverse('block_create'),
+            {
+                'race-name': 'London Marathon 2026',
+                'race-date': race_date.isoformat(),
+                'race-goal_time': '',
+                'race-feeling': '',
+                'race-notes': '',
+                'block-name': 'Bad Block',
+                'block-start_date': race_date.isoformat(),  # start = race day
+                'block-end_date': (race_date - datetime.timedelta(weeks=1)).isoformat(),  # end < start
+            }
+        )
+
+        self.assertEqual(response.status_code, 200)
+        # TrainingBlockForm.clean raises ValidationError that appears in form errors
+        self.assertFalse(TrainingBlock.objects.exists())
+
+
+# -------------------------------------------------------------------
+# Part D — TrainingBlockForm.clean
+# -------------------------------------------------------------------
+from .forms import TrainingBlockForm
+
+
+class TrainingBlockFormTests(TestCase):
+    def test_end_date_after_start_date_is_valid(self):
+        """end_date >= start_date → valid."""
+        form = TrainingBlockForm(data={
+            'name': 'Test Block',
+            'start_date': datetime.date(2026, 1, 5),
+            'end_date': datetime.date(2026, 4, 26),
+        })
+        self.assertTrue(form.is_valid())
+
+    def test_end_date_before_start_date_raises_validation_error(self):
+        """end_date < start_date → raises ValidationError."""
+        form = TrainingBlockForm(data={
+            'name': 'Bad Block',
+            'start_date': datetime.date(2026, 4, 26),
+            'end_date': datetime.date(2026, 1, 5),
+        })
+        self.assertFalse(form.is_valid())
+        self.assertIn('End date must be after start date.', form.errors['__all__'])
