@@ -44,3 +44,6 @@ WeightData/
 # OS Files
 .DS_Store
 Thumbs.db
+
+# Run sync lock
+garmin_sync.lock
