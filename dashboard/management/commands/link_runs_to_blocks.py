@@ -32,7 +32,7 @@ class Command(BaseCommand):
 
         total_linked = 0
         for block in TrainingBlock.objects.all().order_by("start_date"):
-            linked, _unlinked = link_runs_to_block(block, dry_run=dry_run)
+            linked = link_runs_to_block(block, dry_run=dry_run)
             total_linked += linked
 
         action = "Would link" if dry_run else "Linked"

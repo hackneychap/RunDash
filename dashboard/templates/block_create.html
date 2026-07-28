@@ -27,13 +27,13 @@
                     <div>
                         <label class="label"><span class="label-text">Race name</span></label>
                         {{ race_form.name }}
-                        {% if race_form.name.errors %}<p class="text-error text-sm mt-1">{{ race_form.name.errors.0 }}</p>{% endif %}
+                        {% if race_form.name.errors %}<p class="text-error text-sm mt-1">{% for error in race_form.name.errors %}{{ error }}{% endfor %}</p>{% endif %}
                     </div>
                     <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                         <div>
                             <label class="label"><span class="label-text">Race date</span></label>
                             {{ race_form.date }}
-                            {% if race_form.date.errors %}<p class="text-error text-sm mt-1">{{ race_form.date.errors.0 }}</p>{% endif %}
+                            {% if race_form.date.errors %}<p class="text-error text-sm mt-1">{% for error in race_form.date.errors %}{{ error }}{% endfor %}</p>{% endif %}
                         </div>
                         <div>
                             <label class="label"><span class="label-text">Goal time (optional)</span></label>
@@ -64,13 +64,13 @@
                             <label class="label"><span class="label-text">Start date</span></label>
                             {{ block_form.start_date }}
                             <p class="text-xs text-base-content/50 mt-1">Leave blank for 16 weeks before race</p>
-                            {% if block_form.start_date.errors %}<p class="text-error text-sm mt-1">{{ block_form.start_date.errors.0 }}</p>{% endif %}
+                            {% if block_form.start_date.errors %}<p class="text-error text-sm mt-1">{% for error in block_form.start_date.errors %}{{ error }}{% endfor %}</p>{% endif %}
                         </div>
                         <div>
                             <label class="label"><span class="label-text">End date</span></label>
                             {{ block_form.end_date }}
                             <p class="text-xs text-base-content/50 mt-1">Leave blank for race day</p>
-                            {% if block_form.end_date.errors %}<p class="text-error text-sm mt-1">{{ block_form.end_date.errors.0 }}</p>{% endif %}
+                            {% if block_form.end_date.errors %}<p class="text-error text-sm mt-1">{% for error in block_form.end_date.errors %}{{ error }}{% endfor %}</p>{% endif %}
                         </div>
                     </div>
                 </div>

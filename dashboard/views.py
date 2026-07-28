@@ -9,6 +9,7 @@ from django.http import HttpResponse
 from django.conf import settings
 from django_q.tasks import async_task, Task
 from .models import RunActivity, TrainingBlock
+from .forms import ARaceForm, TrainingBlockForm
 from .tasks import sync_garmin_data
 
 LOCK_FILE = os.path.join(settings.BASE_DIR, 'garmin_sync.lock')
@@ -392,9 +393,6 @@ def blocks_list(request):
 
 def block_create(request):
     """Create a new A Race and Training Block in one form."""
-    from datetime import timedelta
-    from .forms import ARaceForm, TrainingBlockForm
-
     if request.method == 'POST':
         race_form = ARaceForm(request.POST, prefix='race')
         block_form = TrainingBlockForm(request.POST, prefix='block')
@@ -403,7 +401,7 @@ def block_create(request):
             training_block = block_form.save(commit=False)
             training_block.a_race = a_race
             if not training_block.start_date:
-                training_block.start_date = a_race.date - timedelta(weeks=TrainingBlockForm.DEFAULT_BLOCK_LENGTH_WEEKS)
+                training_block.start_date = a_race.date - timedelta(weeks=TrainingBlock.DEFAULT_BLOCK_LENGTH_WEEKS)
             if not training_block.end_date:
                 training_block.end_date = a_race.date
             if not training_block.name:

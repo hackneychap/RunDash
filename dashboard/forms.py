@@ -16,8 +16,6 @@ class ARaceForm(forms.ModelForm):
 
 
 class TrainingBlockForm(forms.ModelForm):
-    DEFAULT_BLOCK_LENGTH_WEEKS = 16
-
     class Meta:
         model = TrainingBlock
         fields = ['name', 'start_date', 'end_date']

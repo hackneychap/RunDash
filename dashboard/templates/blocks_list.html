@@ -1,16 +1,12 @@
 {% extends 'base.html' %}
 {% block content %}
+<div class="text-sm breadcrumbs mb-6"><ul><li><a href="{% url 'dashboard' %}">Dashboard</a></li><li>Training Blocks</li></ul></div>
+
 <div class="flex flex-col md:flex-row justify-between items-start md:items-center mb-8 gap-4">
     <div>
         <h1 class="text-4xl font-extrabold tracking-tight">Training Blocks</h1>
         <p class="text-base-content/70 mt-2">All your structured training periods</p>
     </div>
-    <a href="{% url 'dashboard' %}" class="btn btn-ghost">
-        <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18" />
-        </svg>
-        Dashboard
-    </a>
     <a href="{% url 'block_create' %}" class="btn btn-primary">
         <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4" />
@@ -26,7 +22,8 @@
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10" />
         </svg>
         <h2 class="card-title text-xl text-base-content/60">No Training Blocks Yet</h2>
-        <p class="text-base-content/40">Create your first training block via the <a href="/admin/" class="link link-primary">admin panel</a>.</p>
+        <p class="text-base-content/40 mb-6">Create your first training block to start tracking your structured training.</p>
+        <a href="{% url 'block_create' %}" class="btn btn-primary btn-lg">Create your first training block</a>
     </div>
 </div>
 {% else %}

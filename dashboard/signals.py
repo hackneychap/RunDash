@@ -38,7 +38,7 @@ def link_runs_to_block(block, dry_run=False):
                 run.save(update_fields=["training_block"])
             linked += 1
 
-    return linked, unlinked
+    return linked
 
 
 @receiver(post_save, sender=TrainingBlock)

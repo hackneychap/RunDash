@@ -18,6 +18,8 @@ class ARace(models.Model):
 
 class TrainingBlock(models.Model):
     """A Training Block — a period of structured training leading up to an A Race."""
+    DEFAULT_BLOCK_LENGTH_WEEKS = 16
+
     a_race = models.OneToOneField(ARace, on_delete=models.CASCADE, related_name='training_block')
     name = models.CharField(max_length=200, help_text="Auto-generated or custom name")
     start_date = models.DateField()
