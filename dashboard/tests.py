@@ -413,3 +413,113 @@ class TrainingBlockFormTests(TestCase):
         })
         self.assertFalse(form.is_valid())
         self.assertIn('End date must be after start date.', form.errors['__all__'])
+
+
+# -------------------------------------------------------------------
+# BRaceForm tests
+# -------------------------------------------------------------------
+from .forms import BRaceForm
+
+
+class BRaceFormTests(TestCase):
+    def test_brace_form_accepts_valid_data(self):
+        """Full form with valid fields saves correctly."""
+        block = TrainingBlock.objects.create(
+            name='Test Block',
+            a_race=ARace.objects.create(name='A Race', date=datetime.date(2026, 4, 26)),
+            start_date=datetime.date(2026, 1, 5),
+            end_date=datetime.date(2026, 4, 26),
+        )
+        form = BRaceForm(
+            data={
+                'name': 'Hackney Half',
+                'date': datetime.date(2026, 3, 15),
+                'distance_km': 21.1,
+                'feeling': 'Good',
+                'notes': 'Felt strong.',
+                'linked_run_id': '',
+            },
+            training_block=block,
+        )
+        self.assertTrue(form.is_valid(), form.errors)
+        race = form.save(commit=False)
+        race.training_block = block
+        race.save()
+        self.assertEqual(race.name, 'Hackney Half')
+        self.assertEqual(race.distance_km, 21.1)
+        self.assertEqual(race.training_block, block)
+
+    def test_brace_form_rejects_date_outside_block_range(self):
+        """Date < start_date or > end_date raises ValidationError."""
+        block = TrainingBlock.objects.create(
+            name='Test Block',
+            a_race=ARace.objects.create(name='A Race', date=datetime.date(2026, 4, 26)),
+            start_date=datetime.date(2026, 1, 5),
+            end_date=datetime.date(2026, 4, 26),
+        )
+        # Date before block start
+        form_early = BRaceForm(
+            data={
+                'name': 'Too Early',
+                'date': datetime.date(2026, 1, 1),
+                'distance_km': 10.0,
+            },
+            training_block=block,
+        )
+        self.assertFalse(form_early.is_valid())
+        self.assertIn('date', form_early.errors)
+
+        # Date after block end
+        form_late = BRaceForm(
+            data={
+                'name': 'Too Late',
+                'date': datetime.date(2026, 5, 1),
+                'distance_km': 10.0,
+            },
+            training_block=block,
+        )
+        self.assertFalse(form_late.is_valid())
+        self.assertIn('date', form_late.errors)
+
+    def test_brace_form_rejects_distance_zero_or_negative(self):
+        """clean() rejects distance_km <= 0 for past/today races."""
+        block = TrainingBlock.objects.create(
+            name='Test Block',
+            a_race=ARace.objects.create(name='A Race', date=datetime.date(2026, 4, 26)),
+            start_date=datetime.date(2026, 1, 5),
+            end_date=datetime.date(2026, 4, 26),
+        )
+        today = datetime.date.today()
+        # Use a date within the block range so clean_date doesn't block the clean() check
+        within_block = max(datetime.date(2026, 1, 5), min(today, datetime.date(2026, 4, 26)))
+        form = BRaceForm(
+            data={
+                'name': 'Bad Distance',
+                'date': within_block,
+                'distance_km': 0,
+            },
+            training_block=block,
+        )
+        self.assertFalse(form.is_valid())
+        # clean() adds a non-field error via __all__
+        self.assertTrue(form.errors['__all__'])
+
+    def test_brace_form_accepts_optional_linked_run_id(self):
+        """Hidden linked_run_id field stores value when provided."""
+        block = TrainingBlock.objects.create(
+            name='Test Block',
+            a_race=ARace.objects.create(name='A Race', date=datetime.date(2026, 4, 26)),
+            start_date=datetime.date(2026, 1, 5),
+            end_date=datetime.date(2026, 4, 26),
+        )
+        form = BRaceForm(
+            data={
+                'name': 'From Run',
+                'date': datetime.date(2026, 3, 15),
+                'distance_km': 10.0,
+                'linked_run_id': '42',
+            },
+            training_block=block,
+        )
+        self.assertTrue(form.is_valid(), form.errors)
+        self.assertEqual(form.cleaned_data['linked_run_id'], 42)
