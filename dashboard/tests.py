@@ -289,6 +289,70 @@ class LinkRunsToBlockTests(TestCase):
 
         self.assertEqual(linked, 0)
 
+    def test_shrinking_block_unlinks_runs_now_outside_range(self):
+        """Block dates narrow so a previously-linked run is now outside → unlinked."""
+        from django.db.models.signals import post_save
+        from dashboard.signals import training_block_saved
+
+        # Run on Feb 15, originally inside the Jan 5 – Apr 26 block.
+        run = RunActivity.objects.create(
+            activity_id="run_shrink_test",
+            date=datetime.date(2026, 2, 15),
+            distance_km=10.0,
+            duration_minutes=60.0,
+            training_block=self.block,
+        )
+        self.assertEqual(run.training_block, self.block)
+
+        # Shrink block to end on Jan 31 — Feb 15 is now outside.
+        # Disconnect post_save so we test link_runs_to_block in isolation.
+        post_save.disconnect(training_block_saved, sender=TrainingBlock)
+        try:
+            self.block.end_date = datetime.date(2026, 1, 31)
+            self.block.save()
+            link_runs_to_block(self.block)
+        finally:
+            post_save.connect(training_block_saved, sender=TrainingBlock)
+
+        run.refresh_from_db()
+        self.assertIsNone(run.training_block)
+
+    def test_expanding_block_links_runs_now_inside_range_no_double_link(self):
+        """Block dates widen to cover a previously-unlinked run → linked; second call is idempotent."""
+        from django.db.models.signals import post_save
+        from dashboard.signals import training_block_saved
+
+        # Run on May 15, originally outside the Jan 5 – Apr 26 block.
+        run = RunActivity.objects.create(
+            activity_id="run_expand_test",
+            date=datetime.date(2026, 5, 15),
+            distance_km=10.0,
+            duration_minutes=60.0,
+        )
+        self.assertIsNone(run.training_block)
+
+        # Widen block to cover May. Disconnect post_save so the explicit
+        # link_runs_to_block call below is the one that does the linking —
+        # otherwise the signal would link the run on save and the explicit
+        # call would just be a no-op (idempotent), which isn't what we want
+        # to test here.
+        post_save.disconnect(training_block_saved, sender=TrainingBlock)
+        try:
+            self.block.end_date = datetime.date(2026, 5, 31)
+            self.block.save()
+            linked1 = link_runs_to_block(self.block)
+        finally:
+            post_save.connect(training_block_saved, sender=TrainingBlock)
+        self.assertEqual(linked1, 1)
+        run.refresh_from_db()
+        self.assertEqual(run.training_block, self.block)
+
+        # Calling again should be idempotent — no error, no double-save.
+        linked2 = link_runs_to_block(self.block)
+        self.assertEqual(linked2, 0)
+        run.refresh_from_db()
+        self.assertEqual(run.training_block, self.block)
+
 
 # -------------------------------------------------------------------
 # Part B.5 — _link_new_runs_to_blocks (post-import auto-link hook)
