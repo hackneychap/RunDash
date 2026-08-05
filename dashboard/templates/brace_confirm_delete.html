@@ -1,0 +1,39 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<div class="max-w-xl mx-auto">
+    <div class="mb-6">
+        <a href="{% url 'block_detail' b_race.training_block.id %}" class="btn btn-ghost btn-sm">
+            <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7" />
+            </svg>
+            Back to Block
+        </a>
+    </div>
+
+    <div class="card bg-base-100 shadow-xl border border-error/30">
+        <div class="card-body">
+            <h1 class="text-2xl font-bold mb-4">Delete B Race</h1>
+
+            <div class="alert alert-warning shadow-lg">
+                <svg xmlns="http://www.w3.org/2000/svg" class="stroke-current shrink-0 h-6 w-6" fill="none" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+                </svg>
+                <span>This action cannot be undone. The B race <strong>{{ b_race.name }}</strong> will be permanently deleted.</span>
+            </div>
+
+            <div class="mt-4 space-y-2 text-base-content/80">
+                <p><strong>Name:</strong> {{ b_race.name }}</p>
+                <p><strong>Date:</strong> {{ b_race.date|date:"M d, Y" }}</p>
+                <p><strong>Distance:</strong> {{ b_race.distance_km }} km</p>
+            </div>
+
+            <form method="post" class="mt-6 flex justify-end gap-3">
+                {% csrf_token %}
+                <a href="{% url 'block_detail' b_race.training_block.id %}" class="btn btn-ghost">Cancel</a>
+                <button type="submit" class="btn btn-error">Delete B Race</button>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}

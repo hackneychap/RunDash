@@ -2,7 +2,7 @@ import json
 import os
 import time
 from datetime import date, datetime, timedelta
-from django.shortcuts import render, redirect
+from django.shortcuts import render, redirect, get_object_or_404
 from django.db.models import Sum, Avg, Count
 from django.db.models.functions import TruncWeek, TruncMonth
 from django.http import HttpResponse
@@ -590,3 +590,15 @@ def brace_edit(request, block_pk, pk):
         'brace': brace,
     }
     return render(request, 'blocks/brace_edit_form.html', context)
+
+
+def brace_delete(request, block_pk, pk):
+    """Delete a B race. GET shows confirmation; POST deletes and redirects to block_detail."""
+    b_race = get_object_or_404(BRace, pk=pk, training_block_id=block_pk)
+
+    if request.method == 'POST':
+        block_id = b_race.training_block_id
+        b_race.delete()
+        return redirect('block_detail', block_id=block_id)
+
+    return render(request, 'blocks/brace_confirm_delete.html', {'b_race': b_race})

@@ -656,3 +656,46 @@ class BraceEditViewTests(TestCase):
         self.brace.refresh_from_db()
         self.assertEqual(self.brace.name, 'Updated Race')
         self.assertEqual(self.brace.distance_km, 42.2)
+
+# Part B.6 — brace_delete view
+# -------------------------------------------------------------------
+from .models import BRace
+
+
+class BraceDeleteViewTests(TestCase):
+    """Tests for the brace_delete view (GET = confirmation, POST = delete)."""
+
+    def setUp(self):
+        self.race = ARace.objects.create(
+            name="London Marathon 2026",
+            date=datetime.date(2026, 4, 26),
+        )
+        self.block = TrainingBlock.objects.create(
+            a_race=self.race,
+            name="London Marathon Block",
+            start_date=datetime.date(2026, 1, 5),
+            end_date=datetime.date(2026, 4, 26),
+        )
+        self.b_race = BRace.objects.create(
+            name="Hackney Half",
+            date=datetime.date(2026, 3, 15),
+            training_block=self.block,
+            distance_km=21.1,
+            feeling="Good",
+        )
+
+    def test_brace_delete_get_returns_confirmation_page(self):
+        """GET /blocks/<block_id>/b-races/<pk>/delete/ returns 200 with confirmation."""
+        url = f'/blocks/{self.block.id}/b-races/{self.b_race.pk}/delete/'
+        response = self.client.get(url)
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'Hackney Half')
+        self.assertContains(response, 'Delete B Race')
+
+    def test_brace_delete_post_deletes_and_redirects(self):
+        """POST to the delete URL deletes the B race and redirects to block_detail."""
+        url = f'/blocks/{self.block.id}/b-races/{self.b_race.pk}/delete/'
+        response = self.client.post(url)
+        self.assertEqual(response.status_code, 302)
+        self.assertRedirects(response, f'/blocks/{self.block.id}/')
+        self.assertFalse(BRace.objects.filter(pk=self.b_race.pk).exists())
