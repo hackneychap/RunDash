@@ -283,6 +283,23 @@ def process_garmin_batch(batch_number, total_batches):
             _write_lock_status({"task_id": finalize_task_id, "status": "finalizing"})
 
 
+def _link_new_runs_to_blocks():
+    """After a successful import, re-run the date-overlap link across every
+    TrainingBlock. Idempotent: any newly-created RunActivity rows (and any
+    orphans from previous syncs) get attached to the block whose date range
+    covers them. Late-end-date wins on overlap. Returns total runs linked."""
+    from dashboard.models import TrainingBlock
+    from dashboard.signals import link_runs_to_block
+
+    total_linked = 0
+    for block in TrainingBlock.objects.all().order_by("start_date"):
+        total_linked += link_runs_to_block(block)
+
+    if total_linked:
+        print(f"Auto-linked {total_linked} run(s) to TrainingBlocks.")
+    return total_linked
+
+
 def finalize_garmin_import():
     """
     Task to copy data from garmin.db to Django models and clean up.
@@ -290,12 +307,22 @@ def finalize_garmin_import():
     print("Finalizing import: updating Django models...")
     sqlite_db_path = os.path.join(HEALTH_DATA_DIR, "DBs", "garmin_activities.db")
     try:
-        _import_data(sqlite_db_path)
+        new_runs = _import_data(sqlite_db_path)
         print("Import completed successfully.")
     except Exception as e:
         print(f"Error during Django DB import: {e}")
         _write_lock_status({"status": "failed", "error": f"Finalization failed: {e}"})
         return
+
+    # Re-link newly-imported runs (and any orphans) to their TrainingBlocks.
+    # Only attempt if anything new landed — saves a no-op query on quiet syncs.
+    linked_runs = 0
+    if new_runs > 0:
+        try:
+            linked_runs = _link_new_runs_to_blocks()
+        except Exception as e:
+            # Linking failure should not poison a successful import — log and move on.
+            print(f"Warning: post-import auto-link failed: {e}")
 
     # Check lock status before deleting
     try:
@@ -303,7 +330,7 @@ def finalize_garmin_import():
             status = json.load(f)
     except Exception:
         status = {}
-        
+
     if status.get("status") != "failed":
         _delete_lock()
 
@@ -324,10 +351,11 @@ def _parse_time_to_seconds(time_str):
 
 def _import_data(sqlite_db_path):
     # Now read the garmin_activities.db SQLite file and insert into Django
+    # Returns the number of NEW RunActivity rows created (0 if none / read failed).
     print("Importing to Django models...")
     if not os.path.exists(sqlite_db_path):
         print(f"Garmin activities DB not found at {sqlite_db_path}")
-        return
+        return 0
 
     conn = sqlite3.connect(sqlite_db_path)
     conn.row_factory = sqlite3.Row
@@ -425,7 +453,10 @@ def _import_data(sqlite_db_path):
         if update_list:
             RunActivity.objects.bulk_update(update_list, fields=['date', 'distance_km', 'duration_minutes', 'tss', 'elevation_gain'], batch_size=500)
 
+        return len(create_list)
+
     except sqlite3.OperationalError as e:
         print(f"Error querying garmin_activities.db: {e}")
+        return 0
     finally:
         conn.close()
