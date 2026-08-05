@@ -9,7 +9,7 @@ from django.http import HttpResponse
 from django.conf import settings
 from django_q.tasks import async_task, Task
 from .models import RunActivity, TrainingBlock, TrainingBlockSection
-from .forms import ARaceForm, TrainingBlockForm
+from .forms import ARaceForm, TrainingBlockForm, BlockDetailsEditForm
 from .tasks import sync_garmin_data
 
 LOCK_FILE = os.path.join(settings.BASE_DIR, 'garmin_sync.lock')
@@ -473,6 +473,42 @@ def block_create(request):
         'block_form': block_form,
     }
     return render(request, 'block_create.html', context)
+
+
+def block_detail_edit(request, block_id):
+    """Edit the TrainingBlock + A Race details in a single form."""
+    from django.http import Http404
+
+    try:
+        training_block = TrainingBlock.objects.select_related('a_race').get(id=block_id)
+    except TrainingBlock.DoesNotExist:
+        raise Http404("Training block not found")
+
+    if request.method == 'POST':
+        form = BlockDetailsEditForm(request.POST, instance=training_block, arace=training_block.a_race)
+        if form.is_valid():
+            training_block = form.save(commit=False)
+            # Sync block fields
+            if not training_block.name:
+                training_block.name = f"{form.cleaned_data['a_race_name']} Block"
+            training_block.save()
+            # Sync A race fields
+            arace = training_block.a_race
+            arace.name = form.cleaned_data.get('a_race_name', arace.name)
+            arace.date = form.cleaned_data.get('a_race_date', arace.date)
+            arace.goal_time = form.cleaned_data.get('a_race_goal_time', arace.goal_time)
+            arace.feeling = form.cleaned_data.get('a_race_feeling', arace.feeling)
+            arace.notes = form.cleaned_data.get('a_race_notes', arace.notes)
+            arace.save()
+            return redirect('block_detail', block_id=training_block.id)
+    else:
+        form = BlockDetailsEditForm(instance=training_block, arace=training_block.a_race)
+
+    context = {
+        'form': form,
+        'training_block': training_block,
+    }
+    return render(request, 'blocks/block_edit_details.html', context)
 
 
 def block_detail(request, block_id):
