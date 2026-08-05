@@ -499,6 +499,131 @@ class TrainingBlockFormTests(TestCase):
         })
         self.assertTrue(form.is_valid())
 
+
+# -------------------------------------------------------------------
+# Part E — block_section_edit view + TrainingBlockSectionForm
+# -------------------------------------------------------------------
+from .forms import TrainingBlockSectionForm
+from .models import TrainingBlockSection
+
+
+class BlockSectionEditViewTests(TestCase):
+    """Tests for the block_section_edit view."""
+
+    def setUp(self):
+        self.race = ARace.objects.create(
+            name="London Marathon 2026",
+            date=datetime.date(2026, 4, 26),
+        )
+        self.block = TrainingBlock.objects.create(
+            a_race=self.race,
+            name="London Marathon Block",
+            start_date=datetime.date(2026, 1, 5),
+            end_date=datetime.date(2026, 4, 26),
+        )
+        # Pre-create three sections
+        TrainingBlockSection.objects.create(
+            training_block=self.block, name='Base', order=0,
+            start_date=datetime.date(2026, 1, 5),
+            end_date=datetime.date(2026, 2, 1),
+        )
+        TrainingBlockSection.objects.create(
+            training_block=self.block, name='Race Specific', order=1,
+            start_date=datetime.date(2026, 2, 2),
+            end_date=datetime.date(2026, 4, 12),
+        )
+        TrainingBlockSection.objects.create(
+            training_block=self.block, name='Taper', order=2,
+            start_date=datetime.date(2026, 4, 13),
+            end_date=datetime.date(2026, 4, 26),
+        )
+        self.url = reverse('block_section_edit', args=[self.block.pk])
+
+    def test_section_edit_lists_existing(self):
+        """GET /blocks/<pk>/edit/sections/ returns existing sections."""
+        response = self.client.get(self.url)
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'Base')
+        self.assertContains(response, 'Race Specific')
+        self.assertContains(response, 'Taper')
+        self.assertContains(response, 'Add Section')
+
+    def test_section_add(self):
+        """POST action=add with valid data creates a new section."""
+        response = self.client.post(self.url, {
+            'action': 'add',
+            'name': 'Recovery Week',
+            'order': 3,
+            'start_date': datetime.date(2026, 2, 2),
+            'end_date': datetime.date(2026, 2, 8),
+        })
+        self.assertEqual(TrainingBlockSection.objects.filter(training_block=self.block).count(), 4)
+        new_section = TrainingBlockSection.objects.get(training_block=self.block, order=3)
+        self.assertEqual(new_section.name, 'Recovery Week')
+
+    def test_section_update(self):
+        """POST action=update modifies an existing section."""
+        section = TrainingBlockSection.objects.get(training_block=self.block, order=0)
+        response = self.client.post(self.url, {
+            'action': 'update',
+            'section_id': str(section.pk),
+            'name': 'Base (Extended)',
+            'order': 0,
+            'start_date': datetime.date(2026, 1, 5),
+            'end_date': datetime.date(2026, 2, 8),
+        })
+        section.refresh_from_db()
+        self.assertEqual(section.name, 'Base (Extended)')
+        self.assertEqual(
+            TrainingBlockSection.objects.filter(training_block=self.block).count(), 3
+        )
+
+    def test_section_delete(self):
+        """POST action=delete removes the specified section."""
+        section = TrainingBlockSection.objects.get(training_block=self.block, order=1)
+        response = self.client.post(self.url, {
+            'action': 'delete',
+            'section_id': str(section.pk),
+        })
+        self.assertEqual(
+            TrainingBlockSection.objects.filter(training_block=self.block).count(), 2
+        )
+        self.assertFalse(
+            TrainingBlockSection.objects.filter(pk=section.pk).exists()
+        )
+
+    def test_section_reset_to_default(self):
+        """POST action=reset with confirm_reset=yes regenerates Base/RaceSpecific/Taper."""
+        # Delete all existing sections first
+        TrainingBlockSection.objects.filter(training_block=self.block).delete()
+        self.assertEqual(TrainingBlockSection.objects.filter(training_block=self.block).count(), 0)
+
+        # Reset
+        response = self.client.post(self.url, {
+            'action': 'reset',
+            'confirm_reset': 'yes',
+        })
+        sections = TrainingBlockSection.objects.filter(training_block=self.block).order_by('order')
+        self.assertEqual(sections.count(), 3)
+        self.assertEqual(sections[0].name, 'Base')
+        self.assertEqual(sections[1].name, 'Race Specific')
+        self.assertEqual(sections[2].name, 'Taper')
+
+    def test_section_form_rejects_duplicate_order(self):
+        """TrainingBlockSectionForm.clean() rejects duplicate order within the same block."""
+        form = TrainingBlockSectionForm(
+            data={
+                'name': 'Extra Section',
+                'order': 0,  # Already exists with order=0 in setUp
+                'start_date': datetime.date(2026, 1, 5),
+                'end_date': datetime.date(2026, 2, 1),
+            },
+            training_block=self.block,
+        )
+        self.assertFalse(form.is_valid())
+        self.assertIn('order', form.errors)
+
+
     def test_end_date_before_start_date_raises_validation_error(self):
         """end_date < start_date → raises ValidationError."""
         form = TrainingBlockForm(data={

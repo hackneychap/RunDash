@@ -8,12 +8,67 @@ from django.db.models.functions import TruncWeek, TruncMonth
 from django.http import HttpResponse
 from django.conf import settings
 from django_q.tasks import async_task, Task
-from .models import RunActivity, TrainingBlock
-from .forms import ARaceForm, TrainingBlockForm
+from .models import RunActivity, TrainingBlock, TrainingBlockSection
+from .forms import ARaceForm, TrainingBlockForm, TrainingBlockSectionForm
 from .tasks import sync_garmin_data
 
 LOCK_FILE = os.path.join(settings.BASE_DIR, 'garmin_sync.lock')
 LOCK_TIMEOUT = 1200  # 20 minutes timeout
+
+# Section creation constants
+_TAPER_WEEKS = 2
+_BASE_WEEKS = 4
+
+
+def create_sections_for_block(training_block):
+    """
+    Create the three standard TrainingBlockSections for a new TrainingBlock.
+
+    Sections (in order):
+        0 — Base         : first _BASE_WEEKS weeks of the block
+        1 — Race Specific: weeks between Base and Taper
+        2 — Taper        : final _TAPER_WEEKS weeks of the block (race day)
+
+    The function is idempotent: if sections already exist it is a no-op.
+    """
+    if training_block.sections.exists():
+        return
+
+    race_date = training_block.end_date
+
+    # Taper: final 2 weeks ending on race day
+    taper_start = race_date - timedelta(weeks=_TAPER_WEEKS)
+
+    # Base: first 4 weeks of the block (anchored to block start)
+    base_start = training_block.start_date
+    base_end = base_start + timedelta(weeks=_BASE_WEEKS) - timedelta(days=1)
+
+    # Race Specific: fills the gap between Base and Taper
+    race_specific_start = base_end + timedelta(days=1)
+    race_specific_end = taper_start - timedelta(days=1)
+
+    TrainingBlockSection.objects.create(
+        training_block=training_block,
+        name='Base',
+        order=0,
+        start_date=base_start,
+        end_date=base_end,
+    )
+    TrainingBlockSection.objects.create(
+        training_block=training_block,
+        name='Race Specific',
+        order=1,
+        start_date=base_end + timedelta(days=1),
+        end_date=race_specific_end,
+    )
+    TrainingBlockSection.objects.create(
+        training_block=training_block,
+        name='Taper',
+        order=2,
+        start_date=taper_start,
+        end_date=race_date,
+    )
+
 
 def dashboard(request):
     runs = RunActivity.objects.all().order_by('date')
@@ -417,6 +472,88 @@ def block_create(request):
         'block_form': block_form,
     }
     return render(request, 'block_create.html', context)
+
+
+def block_section_edit(request, pk):
+    """
+    Sections edit tab for a TrainingBlock.
+
+    Handles all actions via POST parameters:
+      - action=add    : create a new section
+      - action=update : update an existing section (requires section_id)
+      - action=delete : delete an existing section (requires section_id)
+      - action=reset  : delete all sections and regenerate defaults
+
+    Confirmation required for reset (via confirm_reset field).
+    """
+    from .models import TrainingBlock, TrainingBlockSection
+
+    try:
+        training_block = TrainingBlock.objects.prefetch_related('sections').get(pk=pk)
+    except TrainingBlock.DoesNotExist:
+        from django.http import Http404
+        raise Http404("Training block not found")
+
+    sections = training_block.sections.all().order_by('order')
+    section_form = None
+    form_error = None
+
+    if request.method == 'POST':
+        action = request.POST.get('action', '')
+
+        if action == 'add':
+            section_form = TrainingBlockSectionForm(
+                request.POST,
+                training_block=training_block,
+            )
+            if section_form.is_valid():
+                section = section_form.save(commit=False)
+                section.training_block = training_block
+                section.save()
+                return redirect('block_section_edit', pk=pk)
+            form_error = section_form.errors
+
+        elif action == 'update':
+            section_id = request.POST.get('section_id')
+            try:
+                section = TrainingBlockSection.objects.get(pk=section_id, training_block=training_block)
+            except TrainingBlockSection.DoesNotExist:
+                from django.http import Http404
+                raise Http404("Section not found")
+            section_form = TrainingBlockSectionForm(
+                request.POST,
+                instance=section,
+                training_block=training_block,
+            )
+            if section_form.is_valid():
+                section_form.save()
+                return redirect('block_section_edit', pk=pk)
+            form_error = section_form.errors
+
+        elif action == 'delete':
+            section_id = request.POST.get('section_id')
+            try:
+                section = TrainingBlockSection.objects.get(pk=section_id, training_block=training_block)
+            except TrainingBlockSection.DoesNotExist:
+                pass
+            else:
+                section.delete()
+            return redirect('block_section_edit', pk=pk)
+
+        elif action == 'reset':
+            # Require explicit confirm_reset to prevent accidental resets
+            if request.POST.get('confirm_reset') == 'yes':
+                TrainingBlockSection.objects.filter(training_block=training_block).delete()
+                create_sections_for_block(training_block)
+                return redirect('block_section_edit', pk=pk)
+
+    context = {
+        'training_block': training_block,
+        'sections': sections,
+        'section_form': section_form,
+        'form_error': form_error,
+    }
+    return render(request, 'blocks/block_edit_sections.html', context)
 
 
 def block_detail(request, block_id):
