@@ -720,6 +720,38 @@ class TrainingBlockFormTests(TestCase):
 # -------------------------------------------------------------------
 # Part E — block_section_edit view + TrainingBlockSectionForm
 # -------------------------------------------------------------------
+
+class BlockEditViewTests(TestCase):
+    """Tests for the block_edit landing page redirect."""
+    def setUp(self):
+        self.race = ARace.objects.create(
+            name='Test Race',
+            date=datetime.date(2026, 6, 1),
+        )
+        self.block = TrainingBlock.objects.create(
+            a_race=self.race,
+            name='Test Block',
+            start_date=datetime.date(2026, 3, 1),
+            end_date=datetime.date(2026, 6, 1),
+        )
+
+    def test_block_edit_redirects_to_details(self):
+        """GET /blocks/<pk>/edit/ redirects to /blocks/<pk>/edit/details/."""
+        response = self.client.get(
+            reverse('block_edit', args=[self.block.pk])
+        )
+        self.assertRedirects(
+            response,
+            reverse('block_detail_edit', args=[self.block.pk])
+        )
+
+    def test_block_edit_nonexistent_block_returns_404(self):
+        """GET /blocks/<pk>/edit/ with nonexistent pk → 404."""
+        response = self.client.get(
+            reverse('block_edit', args=[99999])
+        )
+        self.assertEqual(response.status_code, 404)
+
 from .forms import TrainingBlockSectionForm
 from .models import TrainingBlockSection
 

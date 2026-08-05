@@ -475,6 +475,20 @@ def block_create(request):
     return render(request, 'block_create.html', context)
 
 
+def block_edit(request, pk):
+    """
+    Tabbed edit landing page for a TrainingBlock.
+
+    Redirects to the Details tab by default. Returns 404 if the block
+    doesn't exist (otherwise we'd 302 into a 404 from the destination,
+    which is misleading).
+    """
+    from django.http import Http404
+    if not TrainingBlock.objects.filter(pk=pk).exists():
+        raise Http404("Training block not found")
+    return redirect('block_detail_edit', block_id=pk)
+
+
 def block_section_edit(request, pk):
     """
     Sections edit tab for a TrainingBlock.
