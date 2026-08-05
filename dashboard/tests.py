@@ -291,6 +291,101 @@ class LinkRunsToBlockTests(TestCase):
 
 
 # -------------------------------------------------------------------
+# Part B.5 — _link_new_runs_to_blocks (post-import auto-link hook)
+# -------------------------------------------------------------------
+from .tasks import _link_new_runs_to_blocks
+
+
+class LinkNewRunsToBlocksTests(TestCase):
+    """Tests for the finalize_garmin_import → _link_new_runs_to_blocks hook.
+
+    Covers the bug fix where new RunActivity rows from the Garmin sync
+    pipeline (created via bulk_create, which bypasses signals) used to
+    stay orphaned with training_block=NULL until manual intervention.
+    """
+
+    def setUp(self):
+        self.race = ARace.objects.create(
+            name="London Marathon 2026",
+            date=datetime.date(2026, 4, 26),
+        )
+        self.block = TrainingBlock.objects.create(
+            a_race=self.race,
+            name="London Marathon Block",
+            start_date=datetime.date(2026, 1, 5),
+            end_date=datetime.date(2026, 4, 26),
+        )
+
+    def test_linker_attaches_orphaned_runs_to_matching_block(self):
+        """Run created via bulk_create (signal-bypassed) with NULL block
+        → linker attaches it to the block whose date range covers it."""
+        # Simulate the bulk_create path: create runs with training_block unset.
+        RunActivity.objects.bulk_create([
+            RunActivity(
+                activity_id="orphan_run_1",
+                date=datetime.date(2026, 2, 15),
+                distance_km=10.0,
+                duration_minutes=60.0,
+            ),
+            RunActivity(
+                activity_id="orphan_run_2",
+                date=datetime.date(2026, 3, 20),
+                distance_km=15.0,
+                duration_minutes=75.0,
+            ),
+        ])
+        # Confirm they're orphaned (sanity check on the test setup).
+        for run in RunActivity.objects.all():
+            self.assertIsNone(run.training_block)
+
+        linked = _link_new_runs_to_blocks()
+
+        self.assertEqual(linked, 2)
+        runs = RunActivity.objects.order_by("activity_id")
+        self.assertEqual(runs[0].training_block, self.block)
+        self.assertEqual(runs[1].training_block, self.block)
+
+    def test_linker_is_idempotent_across_calls(self):
+        """Calling twice doesn't error, doesn't change state, returns 0 second time."""
+        RunActivity.objects.create(
+            activity_id="idempotent_run",
+            date=datetime.date(2026, 2, 15),
+            distance_km=10.0,
+            duration_minutes=60.0,
+        )
+
+        first = _link_new_runs_to_blocks()
+        second = _link_new_runs_to_blocks()
+
+        self.assertEqual(first, 1)
+        self.assertEqual(second, 0)
+        run = RunActivity.objects.get(activity_id="idempotent_run")
+        self.assertEqual(run.training_block, self.block)
+
+    def test_linker_handles_zero_blocks_and_zero_runs(self):
+        """No blocks + no runs → returns 0 with no errors."""
+        TrainingBlock.objects.all().delete()
+        RunActivity.objects.all().delete()
+        linked = _link_new_runs_to_blocks()
+        self.assertEqual(linked, 0)
+
+    def test_linker_skips_runs_outside_all_block_date_ranges(self):
+        """Run outside every block's range → stays unlinked, counted as 0."""
+        RunActivity.objects.create(
+            activity_id="outside_run",
+            date=datetime.date(2025, 12, 1),  # before block starts
+            distance_km=10.0,
+            duration_minutes=60.0,
+        )
+
+        linked = _link_new_runs_to_blocks()
+
+        self.assertEqual(linked, 0)
+        run = RunActivity.objects.get(activity_id="outside_run")
+        self.assertIsNone(run.training_block)
+
+
+# -------------------------------------------------------------------
 # Part C — block_create view
 # -------------------------------------------------------------------
 class BlockCreateViewTests(TestCase):
