@@ -594,6 +594,113 @@ class BlockCreateViewTests(TestCase):
 
 
 # -------------------------------------------------------------------
+# Part D — block_detail_edit view
+# -------------------------------------------------------------------
+
+class BlockDetailEditViewTests(TestCase):
+    def setUp(self):
+        from .models import ARace, TrainingBlock
+        self.a_race = ARace.objects.create(
+            name='Edinburgh Marathon 2026',
+            date=datetime.date(2026, 6, 14),
+            goal_time='4:00:00',
+            feeling='Good',
+            notes='Flat course',
+        )
+        self.block = TrainingBlock.objects.create(
+            a_race=self.a_race,
+            name='Edinburgh Block',
+            start_date=datetime.date(2026, 2, 16),
+            end_date=datetime.date(2026, 6, 14),
+        )
+
+    def test_block_details_edit_get_returns_200(self):
+        """GET /blocks/<id>/edit/details/ → 200 with pre-populated form."""
+        response = self.client.get(
+            reverse('block_detail_edit', args=[self.block.id])
+        )
+        self.assertEqual(response.status_code, 200)
+        # Race name pre-populated
+        self.assertContains(response, 'Edinburgh Marathon 2026')
+        # Block name pre-populated
+        self.assertContains(response, 'Edinburgh Block')
+
+    def test_block_details_edit_not_found(self):
+        """GET with nonexistent pk → 404."""
+        response = self.client.get(
+            reverse('block_detail_edit', args=[99999])
+        )
+        self.assertEqual(response.status_code, 404)
+
+    def test_block_details_edit_success(self):
+        """POST valid data → block + a_race updated, redirects to block_detail."""
+        response = self.client.post(
+            reverse('block_detail_edit', args=[self.block.id]),
+            {
+                'a_race_name': 'Edinburgh Marathon 2026 (Updated)',
+                'a_race_date': '2026-06-20',
+                'a_race_goal_time': '3:55:00',
+                'a_race_feeling': 'Great',
+                'a_race_notes': 'Updated notes',
+                'name': 'Edinburgh Updated Block',
+                'start_date': '2026-02-16',
+                'end_date': '2026-06-20',
+            }
+        )
+        self.assertRedirects(response, reverse('block_detail', args=[self.block.id]))
+
+        self.block.refresh_from_db()
+        self.a_race.refresh_from_db()
+        self.assertEqual(self.block.name, 'Edinburgh Updated Block')
+        self.assertEqual(self.block.end_date, datetime.date(2026, 6, 20))
+        self.assertEqual(self.a_race.name, 'Edinburgh Marathon 2026 (Updated)')
+        self.assertEqual(self.a_race.goal_time, '3:55:00')
+        self.assertEqual(self.a_race.feeling, 'Great')
+        self.assertEqual(self.a_race.notes, 'Updated notes')
+
+    def test_block_details_edit_a_race_date_syncs_end_date(self):
+        """Changing A race date updates block end_date to match (auto-sync)."""
+        self.client.post(
+            reverse('block_detail_edit', args=[self.block.id]),
+            {
+                'a_race_name': 'Edinburgh Marathon 2026',
+                'a_race_date': '2026-07-01',
+                'a_race_goal_time': '',
+                'a_race_feeling': '',
+                'a_race_notes': '',
+                'name': 'Edinburgh Block',
+                'start_date': '2026-02-16',
+                'end_date': '2026-06-14',  # deliberately different — should be overwritten
+            }
+        )
+        self.block.refresh_from_db()
+        self.a_race.refresh_from_db()
+        self.assertEqual(self.a_race.date, datetime.date(2026, 7, 1))
+        # end_date auto-synced to a_race.date
+        self.assertEqual(self.block.end_date, datetime.date(2026, 7, 1))
+
+    def test_block_details_edit_rejects_end_before_start(self):
+        """end_date < start_date → form error, no save."""
+        response = self.client.post(
+            reverse('block_detail_edit', args=[self.block.id]),
+            {
+                'a_race_name': 'Edinburgh Marathon 2026',
+                'a_race_date': '2026-06-14',
+                'a_race_goal_time': '',
+                'a_race_feeling': '',
+                'a_race_notes': '',
+                'name': 'Edinburgh Block',
+                'start_date': '2026-06-14',  # race day
+                'end_date': '2026-02-16',   # before start — invalid
+            }
+        )
+        self.assertEqual(response.status_code, 200)
+        self.block.refresh_from_db()
+        self.assertEqual(self.block.start_date, datetime.date(2026, 2, 16))
+        self.assertEqual(self.block.end_date, datetime.date(2026, 6, 14))
+
+
+# -------------------------------------------------------------------
 # Part D — TrainingBlockForm.clean
 # -------------------------------------------------------------------
 from .forms import TrainingBlockForm
