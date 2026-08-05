@@ -1,11 +1,12 @@
 <!-- DaisyUI modal for editing a B race -->
 <!-- Open via: hx-get="{% url 'brace_edit' training_block.pk brace.pk %}" hx-target="#brace-edit-modal" hx-swap="innerHTML" -->
 <div id="brace-edit-modal" class="modal modal-open">
-  <div class="modal-box max-w-xl">
-    <!-- Close button -->
-    <form method="dialog">
-      <button class="btn btn-sm btn-circle btn-ghost absolute right-2 top-2">✕</button>
-    </form>
+  <div class="modal-box max-w-xl relative">
+    <!-- Close button (X) — type="button" + JS, NOT <form method="dialog"> (which only works on native <dialog>) -->
+    <button type="button"
+            class="btn btn-sm btn-circle btn-ghost absolute right-2 top-2"
+            aria-label="Close"
+            onclick="closeBraceEditModal()">✕</button>
 
     <h3 class="font-bold text-lg mb-4">Edit B Race</h3>
 
@@ -17,38 +18,38 @@
 
       <!-- Non-field form errors -->
       {% if form.non_field_errors %}
-      <div class="alert alert-error mb-4 text-sm">
+      <div class="alert alert-error mb-4 text-sm" role="alert">
         {% for error in form.non_field_errors %}{{ error }}{% endfor %}
       </div>
       {% endif %}
 
       <div class="space-y-4">
         <div>
-          <label class="label"><span class="label-text">Race name</span></label>
+          <label class="label" for="id_name"><span class="label-text">Race name</span></label>
           {{ form.name }}
           {% if form.name.errors %}<p class="text-error text-sm mt-1">{% for error in form.name.errors %}{{ error }}{% endfor %}</p>{% endif %}
         </div>
 
         <div class="grid grid-cols-2 gap-4">
           <div>
-            <label class="label"><span class="label-text">Date</span></label>
+            <label class="label" for="id_date"><span class="label-text">Date</span></label>
             {{ form.date }}
             {% if form.date.errors %}<p class="text-error text-sm mt-1">{% for error in form.date.errors %}{{ error }}{% endfor %}</p>{% endif %}
           </div>
           <div>
-            <label class="label"><span class="label-text">Distance (km)</span></label>
+            <label class="label" for="id_distance_km"><span class="label-text">Distance (km)</span></label>
             {{ form.distance_km }}
             {% if form.distance_km.errors %}<p class="text-error text-sm mt-1">{% for error in form.distance_km.errors %}{{ error }}{% endfor %}</p>{% endif %}
           </div>
         </div>
 
         <div>
-          <label class="label"><span class="label-text">Feeling (optional)</span></label>
+          <label class="label" for="id_feeling"><span class="label-text">Feeling (optional)</span></label>
           {{ form.feeling }}
         </div>
 
         <div>
-          <label class="label"><span class="label-text">Notes (optional)</span></label>
+          <label class="label" for="id_notes"><span class="label-text">Notes (optional)</span></label>
           {{ form.notes }}
         </div>
       </div>
@@ -57,12 +58,23 @@
       {{ form.linked_run_id }}
 
       <div class="modal-action">
-        <form method="dialog">
-          <button class="btn btn-ghost">Cancel</button>
-        </form>
+        <!-- type="button" + JS, NOT <form method="dialog"> -->
+        <button type="button" class="btn btn-ghost" onclick="closeBraceEditModal()">Cancel</button>
         <button type="submit" class="btn btn-primary">Save Changes</button>
       </div>
     </form>
   </div>
-  <div class="modal-backdrop" onclick="document.getElementById('brace-edit-modal').remove()"></div>
+  <div class="modal-backdrop" onclick="closeBraceEditModal()"></div>
 </div>
+
+<script>
+  function closeBraceEditModal() {
+    const modal = document.getElementById('brace-edit-modal');
+    if (modal) modal.remove();
+  }
+
+  // Esc key closes the modal
+  document.addEventListener('keydown', function escHandler(e) {
+    if (e.key === 'Escape') closeBraceEditModal();
+  });
+</script>

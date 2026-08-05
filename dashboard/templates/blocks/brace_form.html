@@ -1,19 +1,40 @@
 <!-- DaisyUI modal for adding a B race -->
 <!-- Open via: hx-get="{% url 'brace_add' training_block.pk %}" hx-target="#brace-modal" hx-swap="innerHTML" -->
 <div id="brace-modal" class="modal modal-open">
-  <div class="modal-box max-w-xl">
-    <!-- Close button -->
-    <form method="dialog">
-      <button class="btn btn-sm btn-circle btn-ghost absolute right-2 top-2">✕</button>
-    </form>
+  <div class="modal-box max-w-xl relative">
+    <!-- Close button (X) — type="button" + JS, NOT <form method="dialog"> which only works on native <dialog> -->
+    <button type="button"
+            class="btn btn-sm btn-circle btn-ghost absolute right-2 top-2"
+            aria-label="Close"
+            onclick="closeBraceModal()">✕</button>
 
     <h3 class="font-bold text-lg mb-4">Add B Race</h3>
 
-    <!-- Recent runs dropdown (shown when ?date= was provided) -->
+    <!-- Date picker for from-run mode: when a date is chosen, the recent-runs dropdown appears. -->
+    <div class="mb-4">
+      <label class="label" for="brace-date-input">
+        <span class="label-text">Race date</span>
+        <span class="label-text-alt text-xs text-base-content/60">Pick a date to pre-fill from a recent run, or enter a future date for a planned B race</span>
+      </label>
+      <input type="date"
+             id="brace-date-input"
+             name="date"
+             class="input input-bordered w-full"
+             value="{{ form.date.value|default:'' }}"
+             hx-get="{% url 'brace_add' training_block.pk %}"
+             hx-target="#brace-modal"
+             hx-swap="innerHTML"
+             hx-trigger="change"
+             hx-include="none" />
+    </div>
+
+    <!-- Recent runs dropdown (rendered when ?date= was provided) -->
     {% if recent_runs %}
     <div class="mb-4">
-      <label class="label"><span class="label-text">Recent runs near selected date</span></label>
-      <select class="select select-bordered w-full" id="recent-run-select">
+      <label class="label" for="recent-run-select"><span class="label-text">Pick a recent run to pre-fill</span></label>
+      <select class="select select-bordered w-full"
+              id="recent-run-select"
+              aria-label="Recent runs">
         <option value="">— Choose a run to pre-fill —</option>
         {% for run in recent_runs %}
         <option value="{{ run.pk }}"
@@ -28,45 +49,45 @@
     {% endif %}
 
     <form method="post"
-          hx-post="{% url 'brace_add' training_block.pk %}"
+          hx-post="{% url 'brace_add' training_block.pk %}{% if request.GET.date %}?date={{ request.GET.date }}{% endif %}"
           hx-target="#brace-modal"
           hx-swap="innerHTML">
       {% csrf_token %}
 
       <!-- Non-field form errors -->
       {% if form.non_field_errors %}
-      <div class="alert alert-error mb-4 text-sm">
+      <div class="alert alert-error mb-4 text-sm" role="alert">
         {% for error in form.non_field_errors %}{{ error }}{% endfor %}
       </div>
       {% endif %}
 
       <div class="space-y-4">
         <div>
-          <label class="label"><span class="label-text">Race name</span></label>
+          <label class="label" for="id_name"><span class="label-text">Race name</span></label>
           {{ form.name }}
           {% if form.name.errors %}<p class="text-error text-sm mt-1">{% for error in form.name.errors %}{{ error }}{% endfor %}</p>{% endif %}
         </div>
 
         <div class="grid grid-cols-2 gap-4">
           <div>
-            <label class="label"><span class="label-text">Date</span></label>
+            <label class="label" for="id_date"><span class="label-text">Date</span></label>
             {{ form.date }}
             {% if form.date.errors %}<p class="text-error text-sm mt-1">{% for error in form.date.errors %}{{ error }}{% endfor %}</p>{% endif %}
           </div>
           <div>
-            <label class="label"><span class="label-text">Distance (km)</span></label>
+            <label class="label" for="id_distance_km"><span class="label-text">Distance (km)</span></label>
             {{ form.distance_km }}
             {% if form.distance_km.errors %}<p class="text-error text-sm mt-1">{% for error in form.distance_km.errors %}{{ error }}{% endfor %}</p>{% endif %}
           </div>
         </div>
 
         <div>
-          <label class="label"><span class="label-text">Feeling (optional)</span></label>
+          <label class="label" for="id_feeling"><span class="label-text">Feeling (optional)</span></label>
           {{ form.feeling }}
         </div>
 
         <div>
-          <label class="label"><span class="label-text">Notes (optional)</span></label>
+          <label class="label" for="id_notes"><span class="label-text">Notes (optional)</span></label>
           {{ form.notes }}
         </div>
       </div>
@@ -75,28 +96,35 @@
       {{ form.linked_run_id }}
 
       <div class="modal-action">
-        <form method="dialog">
-          <button class="btn btn-ghost">Cancel</button>
-        </form>
+        <!-- type="button" + JS, NOT <form method="dialog"> (which only works on native <dialog>) -->
+        <button type="button" class="btn btn-ghost" onclick="closeBraceModal()">Cancel</button>
         <button type="submit" class="btn btn-primary">Save B Race</button>
       </div>
     </form>
   </div>
-  <div class="modal-backdrop" onclick="document.getElementById('brace-modal').remove()"></div>
+  <div class="modal-backdrop" onclick="closeBraceModal()"></div>
 </div>
 
 <script>
+  function closeBraceModal() {
+    const modal = document.getElementById('brace-modal');
+    if (modal) modal.remove();
+  }
+
   // Pre-fill form fields when user selects a run from the dropdown
   document.getElementById('recent-run-select')?.addEventListener('change', function () {
     const option = this.selectedOptions[0];
     if (!option || !option.value) return;
     const nameField = document.querySelector('[name="name"]');
-    const dateField = document.querySelector('[name="date"]');
     const distanceField = document.querySelector('[name="distance_km"]');
     const linkedRunField = document.querySelector('[name="linked_run_id"]');
     if (nameField) nameField.value = option.dataset.name || '';
-    if (dateField) dateField.value = option.dataset.date || '';
     if (distanceField) distanceField.value = option.dataset.distance || '';
     if (linkedRunField) linkedRunField.value = option.value;
+  });
+
+  // Esc key closes the modal
+  document.addEventListener('keydown', function escHandler(e) {
+    if (e.key === 'Escape') closeBraceModal();
   });
 </script>
