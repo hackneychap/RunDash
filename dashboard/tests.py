@@ -2,7 +2,7 @@ from django.test import TestCase, Client
 from django.urls import reverse
 import datetime
 import os
-from .models import RunActivity, ARace, TrainingBlock
+from .models import RunActivity, ARace, TrainingBlock, BRace
 
 class RunActivityModelTests(TestCase):
     def test_elevation_gain_field_can_be_saved(self):
@@ -523,3 +523,83 @@ class BRaceFormTests(TestCase):
         )
         self.assertTrue(form.is_valid(), form.errors)
         self.assertEqual(form.cleaned_data['linked_run_id'], 42)
+
+
+# -------------------------------------------------------------------
+# brace_add view tests
+# -------------------------------------------------------------------
+
+class BraceAddViewTests(TestCase):
+    def test_brace_add_get_returns_200_with_form(self):
+        """GET /blocks/<block_pk>/b-races/add/ returns 200 and renders the form."""
+        block = TrainingBlock.objects.create(
+            name='Test Block',
+            a_race=ARace.objects.create(name='A Race', date=datetime.date(2026, 4, 26)),
+            start_date=datetime.date(2026, 1, 5),
+            end_date=datetime.date(2026, 4, 26),
+        )
+        response = self.client.get(f'/blocks/{block.pk}/b-races/add/')
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'csrfmiddlewaretoken', count=1)
+        self.assertContains(response, 'Race name')
+
+    def test_brace_add_success_creates_b_race_and_redirects(self):
+        """POST with valid data creates a B race linked to the block and redirects."""
+        block = TrainingBlock.objects.create(
+            name='Test Block',
+            a_race=ARace.objects.create(name='A Race', date=datetime.date(2026, 4, 26)),
+            start_date=datetime.date(2026, 1, 5),
+            end_date=datetime.date(2026, 4, 26),
+        )
+        response = self.client.post(
+            f'/blocks/{block.pk}/b-races/add/',
+            data={
+                'name': 'Hackney Half',
+                'date': '2026-03-15',
+                'distance_km': '21.1',
+                'feeling': 'Good',
+                'notes': 'Felt strong.',
+                'linked_run_id': '',
+            },
+        )
+        self.assertEqual(response.status_code, 302)
+        self.assertRedirects(response, f'/blocks/{block.pk}/')
+        b_race = block.b_races.get(name='Hackney Half')
+        self.assertEqual(b_race.distance_km, 21.1)
+        self.assertEqual(b_race.training_block, block)
+
+    def test_brace_add_with_recent_runs_returns_runs_within_3_days(self):
+        """GET ?date= returns RunActivity records within ±3 days of the date."""
+        block = TrainingBlock.objects.create(
+            name='Test Block',
+            a_race=ARace.objects.create(name='A Race', date=datetime.date(2026, 4, 26)),
+            start_date=datetime.date(2026, 1, 5),
+            end_date=datetime.date(2026, 4, 26),
+        )
+        # Three runs: one exactly on the ref date, one 2 days before, one 4 days before
+        ref_date = datetime.date(2026, 3, 10)
+        run_on_ref = RunActivity.objects.create(
+            activity_id='run_ref',
+            date=ref_date,
+            distance_km=10.0,
+            duration_minutes=60.0,
+        )
+        run_minus2 = RunActivity.objects.create(
+            activity_id='run_minus2',
+            date=ref_date - datetime.timedelta(days=2),
+            distance_km=5.0,
+            duration_minutes=30.0,
+        )
+        run_minus4 = RunActivity.objects.create(
+            activity_id='run_minus4',
+            date=ref_date - datetime.timedelta(days=4),
+            distance_km=8.0,
+            duration_minutes=45.0,
+        )
+        response = self.client.get(f'/blocks/{block.pk}/b-races/add/?date=2026-03-10')
+        self.assertEqual(response.status_code, 200)
+        # ±3 days means ref_date-3 to ref_date+3 — run_minus4 is outside
+        self.assertContains(response, 'run_ref')
+        self.assertContains(response, 'run_minus2')
+        self.assertNotContains(response, 'run_minus4')
+

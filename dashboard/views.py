@@ -9,7 +9,7 @@ from django.http import HttpResponse
 from django.conf import settings
 from django_q.tasks import async_task, Task
 from .models import RunActivity, TrainingBlock
-from .forms import ARaceForm, TrainingBlockForm
+from .forms import ARaceForm, TrainingBlockForm, BRaceForm
 from .tasks import sync_garmin_data
 
 LOCK_FILE = os.path.join(settings.BASE_DIR, 'garmin_sync.lock')
@@ -511,3 +511,48 @@ def block_detail(request, block_id):
         'today': today,
     }
     return render(request, 'block_detail.html', context)
+
+
+def brace_add(request, block_pk):
+    """Add a B race to a training block via modal form.
+
+    GET  ?date=YYYY-MM-DD  — pre-fill runs within ±3 days of date as dropdown.
+    POST — bind form, save with training_block=block, redirect to block_detail.
+    """
+    try:
+        block = TrainingBlock.objects.prefetch_related('b_races').get(pk=block_pk)
+    except TrainingBlock.DoesNotExist:
+        from django.http import Http404
+        raise Http404("Training block not found")
+
+    recent_runs = []
+    date_param = request.GET.get('date')
+    if date_param:
+        try:
+            ref_date = datetime.strptime(date_param, '%Y-%m-%d').date()
+        except ValueError:
+            ref_date = None
+        if ref_date:
+            recent_runs = list(
+                RunActivity.objects.filter(
+                    date__gte=ref_date - timedelta(days=3),
+                    date__lte=ref_date + timedelta(days=3),
+                ).order_by('-date')
+            )
+
+    if request.method == 'POST':
+        form = BRaceForm(request.POST, training_block=block)
+        if form.is_valid():
+            b_race = form.save(commit=False)
+            b_race.training_block = block
+            b_race.save()
+            return redirect('block_detail', block_id=block_pk)
+    else:
+        form = BRaceForm(training_block=block)
+
+    context = {
+        'form': form,
+        'training_block': block,
+        'recent_runs': recent_runs,
+    }
+    return render(request, 'blocks/brace_form.html', context)
