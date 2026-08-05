@@ -603,3 +603,56 @@ class BraceAddViewTests(TestCase):
         self.assertContains(response, 'run_minus2')
         self.assertNotContains(response, 'run_minus4')
 
+# -------------------------------------------------------------------
+# brace_edit view tests
+# -------------------------------------------------------------------
+class BraceEditViewTests(TestCase):
+    def setUp(self):
+        self.client = Client()
+        self.a_race = ARace.objects.create(name='A Race', date=datetime.date(2026, 4, 26))
+        self.block = TrainingBlock.objects.create(
+            name='Test Block',
+            a_race=self.a_race,
+            start_date=datetime.date(2026, 1, 5),
+            end_date=datetime.date(2026, 4, 26),
+        )
+        self.brace = BRace.objects.create(
+            training_block=self.block,
+            name='Hackney Half',
+            date=datetime.date(2026, 3, 15),
+            distance_km=21.1,
+            feeling='Good',
+            notes='Felt strong.',
+        )
+
+    def test_brace_edit_get_returns_200_with_prepopulated_form(self):
+        """GET brace_edit returns 200 and form pre-populated with existing B race."""
+        response = self.client.get(
+            reverse('brace_edit', kwargs={'block_pk': self.block.pk, 'pk': self.brace.pk})
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'Hackney Half')
+        self.assertContains(response, '21.1')
+        self.assertContains(response, 'Good')
+        self.assertContains(response, 'Felt strong.')
+
+    def test_brace_edit_success_updates_brace_and_redirects(self):
+        """POST with valid data updates B race and redirects to block_detail."""
+        response = self.client.post(
+            reverse('brace_edit', kwargs={'block_pk': self.block.pk, 'pk': self.brace.pk}),
+            data={
+                'name': 'Updated Race',
+                'date': datetime.date(2026, 3, 20).isoformat(),
+                'distance_km': '42.2',
+                'feeling': 'Tired but happy',
+                'notes': 'Paced well.',
+                'linked_run_id': '',
+            }
+        )
+        self.assertRedirects(
+            response,
+            reverse('block_detail', kwargs={'block_id': self.block.pk})
+        )
+        self.brace.refresh_from_db()
+        self.assertEqual(self.brace.name, 'Updated Race')
+        self.assertEqual(self.brace.distance_km, 42.2)

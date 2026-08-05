@@ -8,7 +8,7 @@ from django.db.models.functions import TruncWeek, TruncMonth
 from django.http import HttpResponse
 from django.conf import settings
 from django_q.tasks import async_task, Task
-from .models import RunActivity, TrainingBlock
+from .models import RunActivity, TrainingBlock, BRace
 from .forms import ARaceForm, TrainingBlockForm, BRaceForm
 from .tasks import sync_garmin_data
 
@@ -556,3 +556,37 @@ def brace_add(request, block_pk):
         'recent_runs': recent_runs,
     }
     return render(request, 'blocks/brace_form.html', context)
+
+
+def brace_edit(request, block_pk, pk):
+    """Edit an existing B race within a training block.
+
+    GET  — render pre-populated form.
+    POST — update B race, redirect to block_detail.
+    """
+    try:
+        block = TrainingBlock.objects.get(pk=block_pk)
+    except TrainingBlock.DoesNotExist:
+        from django.http import Http404
+        raise Http404("Training block not found")
+
+    try:
+        brace = BRace.objects.get(pk=pk, training_block=block)
+    except BRace.DoesNotExist:
+        from django.http import Http404
+        raise Http404("B race not found")
+
+    if request.method == 'POST':
+        form = BRaceForm(request.POST, instance=brace, training_block=block)
+        if form.is_valid():
+            form.save()
+            return redirect('block_detail', block_id=block_pk)
+    else:
+        form = BRaceForm(instance=brace, training_block=block)
+
+    context = {
+        'form': form,
+        'training_block': block,
+        'brace': brace,
+    }
+    return render(request, 'blocks/brace_edit_form.html', context)
