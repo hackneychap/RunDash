@@ -8,12 +8,67 @@ from django.db.models.functions import TruncWeek, TruncMonth
 from django.http import HttpResponse
 from django.conf import settings
 from django_q.tasks import async_task, Task
-from .models import RunActivity, TrainingBlock
+from .models import RunActivity, TrainingBlock, TrainingBlockSection
 from .forms import ARaceForm, TrainingBlockForm
 from .tasks import sync_garmin_data
 
 LOCK_FILE = os.path.join(settings.BASE_DIR, 'garmin_sync.lock')
 LOCK_TIMEOUT = 1200  # 20 minutes timeout
+
+# Section creation constants
+_TAPER_WEEKS = 2
+_BASE_WEEKS = 4
+
+
+def create_sections_for_block(training_block):
+    """
+    Create the three standard TrainingBlockSections for a new TrainingBlock.
+
+    Sections (in order):
+        0 — Base         : first _BASE_WEEKS weeks of the block
+        1 — Race Specific: weeks between Base and Taper
+        2 — Taper        : final _TAPER_WEEKS weeks of the block (race day)
+
+    The function is idempotent: if sections already exist it is a no-op.
+    """
+    if training_block.sections.exists():
+        return
+
+    race_date = training_block.end_date
+
+    # Taper: final 2 weeks ending on race day
+    taper_start = race_date - timedelta(weeks=_TAPER_WEEKS)
+
+    # Base: first 4 weeks of the block (anchored to block start)
+    base_start = training_block.start_date
+    base_end = base_start + timedelta(weeks=_BASE_WEEKS) - timedelta(days=1)
+
+    # Race Specific: fills the gap between Base and Taper
+    race_specific_start = base_end + timedelta(days=1)
+    race_specific_end = taper_start - timedelta(days=1)
+
+    TrainingBlockSection.objects.create(
+        training_block=training_block,
+        name='Base',
+        order=0,
+        start_date=base_start,
+        end_date=base_end,
+    )
+    TrainingBlockSection.objects.create(
+        training_block=training_block,
+        name='Race Specific',
+        order=1,
+        start_date=base_end + timedelta(days=1),
+        end_date=race_specific_end,
+    )
+    TrainingBlockSection.objects.create(
+        training_block=training_block,
+        name='Taper',
+        order=2,
+        start_date=taper_start,
+        end_date=race_date,
+    )
+
 
 def dashboard(request):
     runs = RunActivity.objects.all().order_by('date')
@@ -407,6 +462,7 @@ def block_create(request):
             if not training_block.name:
                 training_block.name = f"{a_race.name} Block"
             training_block.save()
+            create_sections_for_block(training_block)
             return redirect('block_detail', block_id=training_block.id)
     else:
         race_form = ARaceForm(prefix='race')
