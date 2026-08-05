@@ -482,6 +482,52 @@ class BlockCreateViewTests(TestCase):
         # TrainingBlockForm.clean raises ValidationError that appears in form errors
         self.assertFalse(TrainingBlock.objects.exists())
 
+    def test_post_creates_three_sections_with_correct_date_ranges(self):
+        """block_create POST → creates Base, Race Specific, and Taper sections
+        with the correct date ranges (Base=4w from block start, Taper=2w from race day)."""
+        race_date = datetime.date(2026, 4, 26)
+        block_start = datetime.date(2026, 1, 5)  # 15 weeks before race
+        response = self.client.post(
+            reverse('block_create'),
+            {
+                'race-name': 'London Marathon 2026',
+                'race-date': race_date.isoformat(),
+                'race-goal_time': '',
+                'race-feeling': '',
+                'race-notes': '',
+                'block-name': 'London Block',
+                'block-start_date': block_start.isoformat(),
+                'block-end_date': race_date.isoformat(),
+            }
+        )
+
+        self.assertRedirects(response, reverse('block_detail', args=[TrainingBlock.objects.first().id]))
+
+        block = TrainingBlock.objects.prefetch_related('sections').first()
+        sections = list(block.sections.all().order_by('order'))
+        self.assertEqual(len(sections), 3)
+
+        # Base: first 4 weeks of the block
+        base = sections[0]
+        self.assertEqual(base.name, 'Base')
+        self.assertEqual(base.order, 0)
+        self.assertEqual(base.start_date, block_start)
+        self.assertEqual(base.end_date, block_start + datetime.timedelta(weeks=4) - datetime.timedelta(days=1))
+
+        # Taper: last 2 weeks, ending on race day
+        taper = sections[2]
+        self.assertEqual(taper.name, 'Taper')
+        self.assertEqual(taper.order, 2)
+        self.assertEqual(taper.start_date, race_date - datetime.timedelta(weeks=2))
+        self.assertEqual(taper.end_date, race_date)
+
+        # Race Specific: gap between Base and Taper
+        race_specific = sections[1]
+        self.assertEqual(race_specific.name, 'Race Specific')
+        self.assertEqual(race_specific.order, 1)
+        self.assertEqual(race_specific.start_date, base.end_date + datetime.timedelta(days=1))
+        self.assertEqual(race_specific.end_date, taper.start_date - datetime.timedelta(days=1))
+
 
 # -------------------------------------------------------------------
 # Part D — TrainingBlockForm.clean
