@@ -659,7 +659,6 @@ class BraceEditViewTests(TestCase):
 
 # Part B.6 — brace_delete view
 # -------------------------------------------------------------------
-from .models import BRace
 
 
 class BraceDeleteViewTests(TestCase):
@@ -699,3 +698,65 @@ class BraceDeleteViewTests(TestCase):
         self.assertEqual(response.status_code, 302)
         self.assertRedirects(response, f'/blocks/{self.block.id}/')
         self.assertFalse(BRace.objects.filter(pk=self.b_race.pk).exists())
+
+
+# -------------------------------------------------------------------
+# B5 — block_detail B race management buttons integration test
+# -------------------------------------------------------------------
+
+class BlockDetailBRaceButtonsTests(TestCase):
+    """Integration tests: block_detail.html has Add/Edit/Delete B race buttons."""
+
+    def setUp(self):
+        self.client = Client()
+        self.a_race = ARace.objects.create(name='A Race', date=datetime.date(2026, 4, 26))
+        self.block = TrainingBlock.objects.create(
+            a_race=self.a_race,
+            name='Test Block',
+            start_date=datetime.date(2026, 1, 5),
+            end_date=datetime.date(2026, 4, 26),
+        )
+        self.b_race = BRace.objects.create(
+            training_block=self.block,
+            name='Hackney Half',
+            date=datetime.date(2026, 3, 15),
+            distance_km=21.1,
+            feeling='Good',
+        )
+
+    def test_block_detail_add_b_race_button_present(self):
+        """Block detail page contains 'Add B Race' button with correct HTMX URL."""
+        response = self.client.get(reverse('block_detail', kwargs={'block_id': self.block.pk}))
+        self.assertEqual(response.status_code, 200)
+        add_url = reverse('brace_add', kwargs={'block_pk': self.block.pk})
+        self.assertContains(response, f'hx-get="{add_url}"')
+        self.assertContains(response, 'Add B Race')
+
+    def test_block_detail_b_race_row_edit_delete_buttons_present(self):
+        """Each B race row has Edit (HTMX) and Delete links with correct URLs."""
+        response = self.client.get(reverse('block_detail', kwargs={'block_id': self.block.pk}))
+        self.assertEqual(response.status_code, 200)
+        edit_url = reverse('brace_edit', kwargs={'block_pk': self.block.pk, 'pk': self.b_race.pk})
+        delete_url = reverse('brace_delete', kwargs={'block_pk': self.block.pk, 'pk': self.b_race.pk})
+        self.assertContains(response, f'hx-get="{edit_url}"')
+        self.assertContains(response, 'Edit')
+        self.assertContains(response, f'href="{delete_url}"')
+        self.assertContains(response, 'Delete')
+
+    def test_block_detail_no_b_races_shows_empty_state_with_add_button(self):
+        """Empty B races table shows inline 'Add your first B race' button."""
+        b_race = BRace.objects.get(pk=self.b_race.pk)
+        b_race.delete()
+        response = self.client.get(reverse('block_detail', kwargs={'block_id': self.block.pk}))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'No B races yet')
+        add_url = reverse('brace_add', kwargs={'block_pk': self.block.pk})
+        self.assertContains(response, f'hx-get="{add_url}"')
+        self.assertContains(response, 'Add your first B race')
+
+    def test_block_detail_htmx_modal_containers_present(self):
+        """Page includes the #brace-modal and #brace-edit-modal container divs."""
+        response = self.client.get(reverse('block_detail', kwargs={'block_id': self.block.pk}))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'id="brace-modal"')
+        self.assertContains(response, 'id="brace-edit-modal"')
