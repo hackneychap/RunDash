@@ -1,0 +1,13 @@
+{% comment %}Tab navigation for the block edit pages. Expects 'training_block' and 'active_tab' in context.{% endcomment %}
+<div role="tablist" class="tabs tabs-boxed mb-6">
+    <a href="{% url 'block_detail_edit' training_block.id %}"
+       role="tab"
+       class="tab {% if active_tab == 'details' %}tab-active{% endif %}">
+        Details
+    </a>
+    <a href="{% url 'block_section_edit' training_block.id %}"
+       role="tab"
+       class="tab {% if active_tab == 'sections' %}tab-active{% endif %}">
+        Sections
+    </a>
+</div>

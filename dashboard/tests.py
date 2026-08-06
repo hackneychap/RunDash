@@ -289,6 +289,165 @@ class LinkRunsToBlockTests(TestCase):
 
         self.assertEqual(linked, 0)
 
+    def test_shrinking_block_unlinks_runs_now_outside_range(self):
+        """Block dates narrow so a previously-linked run is now outside → unlinked."""
+        from django.db.models.signals import post_save
+        from dashboard.signals import training_block_saved
+
+        # Run on Feb 15, originally inside the Jan 5 – Apr 26 block.
+        run = RunActivity.objects.create(
+            activity_id="run_shrink_test",
+            date=datetime.date(2026, 2, 15),
+            distance_km=10.0,
+            duration_minutes=60.0,
+            training_block=self.block,
+        )
+        self.assertEqual(run.training_block, self.block)
+
+        # Shrink block to end on Jan 31 — Feb 15 is now outside.
+        # Disconnect post_save so we test link_runs_to_block in isolation.
+        post_save.disconnect(training_block_saved, sender=TrainingBlock)
+        try:
+            self.block.end_date = datetime.date(2026, 1, 31)
+            self.block.save()
+            link_runs_to_block(self.block)
+        finally:
+            post_save.connect(training_block_saved, sender=TrainingBlock)
+
+        run.refresh_from_db()
+        self.assertIsNone(run.training_block)
+
+    def test_expanding_block_links_runs_now_inside_range_no_double_link(self):
+        """Block dates widen to cover a previously-unlinked run → linked; second call is idempotent."""
+        from django.db.models.signals import post_save
+        from dashboard.signals import training_block_saved
+
+        # Run on May 15, originally outside the Jan 5 – Apr 26 block.
+        run = RunActivity.objects.create(
+            activity_id="run_expand_test",
+            date=datetime.date(2026, 5, 15),
+            distance_km=10.0,
+            duration_minutes=60.0,
+        )
+        self.assertIsNone(run.training_block)
+
+        # Widen block to cover May. Disconnect post_save so the explicit
+        # link_runs_to_block call below is the one that does the linking —
+        # otherwise the signal would link the run on save and the explicit
+        # call would just be a no-op (idempotent), which isn't what we want
+        # to test here.
+        post_save.disconnect(training_block_saved, sender=TrainingBlock)
+        try:
+            self.block.end_date = datetime.date(2026, 5, 31)
+            self.block.save()
+            linked1 = link_runs_to_block(self.block)
+        finally:
+            post_save.connect(training_block_saved, sender=TrainingBlock)
+        self.assertEqual(linked1, 1)
+        run.refresh_from_db()
+        self.assertEqual(run.training_block, self.block)
+
+        # Calling again should be idempotent — no error, no double-save.
+        linked2 = link_runs_to_block(self.block)
+        self.assertEqual(linked2, 0)
+        run.refresh_from_db()
+        self.assertEqual(run.training_block, self.block)
+
+
+# -------------------------------------------------------------------
+# Part B.5 — _link_new_runs_to_blocks (post-import auto-link hook)
+# -------------------------------------------------------------------
+from .tasks import _link_new_runs_to_blocks
+
+
+class LinkNewRunsToBlocksTests(TestCase):
+    """Tests for the finalize_garmin_import → _link_new_runs_to_blocks hook.
+
+    Covers the bug fix where new RunActivity rows from the Garmin sync
+    pipeline (created via bulk_create, which bypasses signals) used to
+    stay orphaned with training_block=NULL until manual intervention.
+    """
+
+    def setUp(self):
+        self.race = ARace.objects.create(
+            name="London Marathon 2026",
+            date=datetime.date(2026, 4, 26),
+        )
+        self.block = TrainingBlock.objects.create(
+            a_race=self.race,
+            name="London Marathon Block",
+            start_date=datetime.date(2026, 1, 5),
+            end_date=datetime.date(2026, 4, 26),
+        )
+
+    def test_linker_attaches_orphaned_runs_to_matching_block(self):
+        """Run created via bulk_create (signal-bypassed) with NULL block
+        → linker attaches it to the block whose date range covers it."""
+        # Simulate the bulk_create path: create runs with training_block unset.
+        RunActivity.objects.bulk_create([
+            RunActivity(
+                activity_id="orphan_run_1",
+                date=datetime.date(2026, 2, 15),
+                distance_km=10.0,
+                duration_minutes=60.0,
+            ),
+            RunActivity(
+                activity_id="orphan_run_2",
+                date=datetime.date(2026, 3, 20),
+                distance_km=15.0,
+                duration_minutes=75.0,
+            ),
+        ])
+        # Confirm they're orphaned (sanity check on the test setup).
+        for run in RunActivity.objects.all():
+            self.assertIsNone(run.training_block)
+
+        linked = _link_new_runs_to_blocks()
+
+        self.assertEqual(linked, 2)
+        runs = RunActivity.objects.order_by("activity_id")
+        self.assertEqual(runs[0].training_block, self.block)
+        self.assertEqual(runs[1].training_block, self.block)
+
+    def test_linker_is_idempotent_across_calls(self):
+        """Calling twice doesn't error, doesn't change state, returns 0 second time."""
+        RunActivity.objects.create(
+            activity_id="idempotent_run",
+            date=datetime.date(2026, 2, 15),
+            distance_km=10.0,
+            duration_minutes=60.0,
+        )
+
+        first = _link_new_runs_to_blocks()
+        second = _link_new_runs_to_blocks()
+
+        self.assertEqual(first, 1)
+        self.assertEqual(second, 0)
+        run = RunActivity.objects.get(activity_id="idempotent_run")
+        self.assertEqual(run.training_block, self.block)
+
+    def test_linker_handles_zero_blocks_and_zero_runs(self):
+        """No blocks + no runs → returns 0 with no errors."""
+        TrainingBlock.objects.all().delete()
+        RunActivity.objects.all().delete()
+        linked = _link_new_runs_to_blocks()
+        self.assertEqual(linked, 0)
+
+    def test_linker_skips_runs_outside_all_block_date_ranges(self):
+        """Run outside every block's range → stays unlinked, counted as 0."""
+        RunActivity.objects.create(
+            activity_id="outside_run",
+            date=datetime.date(2025, 12, 1),  # before block starts
+            distance_km=10.0,
+            duration_minutes=60.0,
+        )
+
+        linked = _link_new_runs_to_blocks()
+
+        self.assertEqual(linked, 0)
+        run = RunActivity.objects.get(activity_id="outside_run")
+        self.assertIsNone(run.training_block)
+
 
 # -------------------------------------------------------------------
 # Part C — block_create view
@@ -387,6 +546,159 @@ class BlockCreateViewTests(TestCase):
         # TrainingBlockForm.clean raises ValidationError that appears in form errors
         self.assertFalse(TrainingBlock.objects.exists())
 
+    def test_post_creates_three_sections_with_correct_date_ranges(self):
+        """block_create POST → creates Base, Race Specific, and Taper sections
+        with the correct date ranges (Base=4w from block start, Taper=2w from race day)."""
+        race_date = datetime.date(2026, 4, 26)
+        block_start = datetime.date(2026, 1, 5)  # 15 weeks before race
+        response = self.client.post(
+            reverse('block_create'),
+            {
+                'race-name': 'London Marathon 2026',
+                'race-date': race_date.isoformat(),
+                'race-goal_time': '',
+                'race-feeling': '',
+                'race-notes': '',
+                'block-name': 'London Block',
+                'block-start_date': block_start.isoformat(),
+                'block-end_date': race_date.isoformat(),
+            }
+        )
+
+        self.assertRedirects(response, reverse('block_detail', args=[TrainingBlock.objects.first().id]))
+
+        block = TrainingBlock.objects.prefetch_related('sections').first()
+        sections = list(block.sections.all().order_by('order'))
+        self.assertEqual(len(sections), 3)
+
+        # Base: first 4 weeks of the block
+        base = sections[0]
+        self.assertEqual(base.name, 'Base')
+        self.assertEqual(base.order, 0)
+        self.assertEqual(base.start_date, block_start)
+        self.assertEqual(base.end_date, block_start + datetime.timedelta(weeks=4) - datetime.timedelta(days=1))
+
+        # Taper: last 2 weeks, ending on race day
+        taper = sections[2]
+        self.assertEqual(taper.name, 'Taper')
+        self.assertEqual(taper.order, 2)
+        self.assertEqual(taper.start_date, race_date - datetime.timedelta(weeks=2))
+        self.assertEqual(taper.end_date, race_date)
+
+        # Race Specific: gap between Base and Taper
+        race_specific = sections[1]
+        self.assertEqual(race_specific.name, 'Race Specific')
+        self.assertEqual(race_specific.order, 1)
+        self.assertEqual(race_specific.start_date, base.end_date + datetime.timedelta(days=1))
+        self.assertEqual(race_specific.end_date, taper.start_date - datetime.timedelta(days=1))
+
+
+# -------------------------------------------------------------------
+# Part D — block_detail_edit view
+# -------------------------------------------------------------------
+
+class BlockDetailEditViewTests(TestCase):
+    def setUp(self):
+        from .models import ARace, TrainingBlock
+        self.a_race = ARace.objects.create(
+            name='Edinburgh Marathon 2026',
+            date=datetime.date(2026, 6, 14),
+            goal_time='4:00:00',
+            feeling='Good',
+            notes='Flat course',
+        )
+        self.block = TrainingBlock.objects.create(
+            a_race=self.a_race,
+            name='Edinburgh Block',
+            start_date=datetime.date(2026, 2, 16),
+            end_date=datetime.date(2026, 6, 14),
+        )
+
+    def test_block_details_edit_get_returns_200(self):
+        """GET /blocks/<id>/edit/details/ → 200 with pre-populated form."""
+        response = self.client.get(
+            reverse('block_detail_edit', args=[self.block.id])
+        )
+        self.assertEqual(response.status_code, 200)
+        # Race name pre-populated
+        self.assertContains(response, 'Edinburgh Marathon 2026')
+        # Block name pre-populated
+        self.assertContains(response, 'Edinburgh Block')
+
+    def test_block_details_edit_not_found(self):
+        """GET with nonexistent pk → 404."""
+        response = self.client.get(
+            reverse('block_detail_edit', args=[99999])
+        )
+        self.assertEqual(response.status_code, 404)
+
+    def test_block_details_edit_success(self):
+        """POST valid data → block + a_race updated, redirects to block_detail."""
+        response = self.client.post(
+            reverse('block_detail_edit', args=[self.block.id]),
+            {
+                'a_race_name': 'Edinburgh Marathon 2026 (Updated)',
+                'a_race_date': '2026-06-20',
+                'a_race_goal_time': '3:55:00',
+                'a_race_feeling': 'Great',
+                'a_race_notes': 'Updated notes',
+                'name': 'Edinburgh Updated Block',
+                'start_date': '2026-02-16',
+                'end_date': '2026-06-20',
+            }
+        )
+        self.assertRedirects(response, reverse('block_detail', args=[self.block.id]))
+
+        self.block.refresh_from_db()
+        self.a_race.refresh_from_db()
+        self.assertEqual(self.block.name, 'Edinburgh Updated Block')
+        self.assertEqual(self.block.end_date, datetime.date(2026, 6, 20))
+        self.assertEqual(self.a_race.name, 'Edinburgh Marathon 2026 (Updated)')
+        self.assertEqual(self.a_race.goal_time, '3:55:00')
+        self.assertEqual(self.a_race.feeling, 'Great')
+        self.assertEqual(self.a_race.notes, 'Updated notes')
+
+    def test_block_details_edit_a_race_date_syncs_end_date(self):
+        """Changing A race date updates block end_date to match (auto-sync)."""
+        self.client.post(
+            reverse('block_detail_edit', args=[self.block.id]),
+            {
+                'a_race_name': 'Edinburgh Marathon 2026',
+                'a_race_date': '2026-07-01',
+                'a_race_goal_time': '',
+                'a_race_feeling': '',
+                'a_race_notes': '',
+                'name': 'Edinburgh Block',
+                'start_date': '2026-02-16',
+                'end_date': '2026-06-14',  # deliberately different — should be overwritten
+            }
+        )
+        self.block.refresh_from_db()
+        self.a_race.refresh_from_db()
+        self.assertEqual(self.a_race.date, datetime.date(2026, 7, 1))
+        # end_date auto-synced to a_race.date
+        self.assertEqual(self.block.end_date, datetime.date(2026, 7, 1))
+
+    def test_block_details_edit_rejects_end_before_start(self):
+        """end_date < start_date → form error, no save."""
+        response = self.client.post(
+            reverse('block_detail_edit', args=[self.block.id]),
+            {
+                'a_race_name': 'Edinburgh Marathon 2026',
+                'a_race_date': '2026-06-14',
+                'a_race_goal_time': '',
+                'a_race_feeling': '',
+                'a_race_notes': '',
+                'name': 'Edinburgh Block',
+                'start_date': '2026-06-14',  # race day
+                'end_date': '2026-02-16',   # before start — invalid
+            }
+        )
+        self.assertEqual(response.status_code, 200)
+        self.block.refresh_from_db()
+        self.assertEqual(self.block.start_date, datetime.date(2026, 2, 16))
+        self.assertEqual(self.block.end_date, datetime.date(2026, 6, 14))
+
 
 # -------------------------------------------------------------------
 # Part D — TrainingBlockForm.clean
@@ -403,6 +715,170 @@ class TrainingBlockFormTests(TestCase):
             'end_date': datetime.date(2026, 4, 26),
         })
         self.assertTrue(form.is_valid())
+
+
+# -------------------------------------------------------------------
+# Part E — block_section_edit view + TrainingBlockSectionForm
+# -------------------------------------------------------------------
+
+class BlockEditViewTests(TestCase):
+    """Tests for the block_edit landing page redirect."""
+    def setUp(self):
+        self.race = ARace.objects.create(
+            name='Test Race',
+            date=datetime.date(2026, 6, 1),
+        )
+        self.block = TrainingBlock.objects.create(
+            a_race=self.race,
+            name='Test Block',
+            start_date=datetime.date(2026, 3, 1),
+            end_date=datetime.date(2026, 6, 1),
+        )
+
+    def test_block_edit_redirects_to_details(self):
+        """GET /blocks/<pk>/edit/ redirects to /blocks/<pk>/edit/details/."""
+        response = self.client.get(
+            reverse('block_edit', args=[self.block.pk])
+        )
+        self.assertRedirects(
+            response,
+            reverse('block_detail_edit', args=[self.block.pk])
+        )
+
+    def test_block_edit_nonexistent_block_returns_404(self):
+        """GET /blocks/<pk>/edit/ with nonexistent pk → 404."""
+        response = self.client.get(
+            reverse('block_edit', args=[99999])
+        )
+        self.assertEqual(response.status_code, 404)
+
+from .forms import TrainingBlockSectionForm
+from .models import TrainingBlockSection
+
+
+class BlockSectionEditViewTests(TestCase):
+    """Tests for the block_section_edit view."""
+
+    def setUp(self):
+        self.race = ARace.objects.create(
+            name="London Marathon 2026",
+            date=datetime.date(2026, 4, 26),
+        )
+        self.block = TrainingBlock.objects.create(
+            a_race=self.race,
+            name="London Marathon Block",
+            start_date=datetime.date(2026, 1, 5),
+            end_date=datetime.date(2026, 4, 26),
+        )
+        # Pre-create three sections
+        TrainingBlockSection.objects.create(
+            training_block=self.block, name='Base', order=0,
+            start_date=datetime.date(2026, 1, 5),
+            end_date=datetime.date(2026, 2, 1),
+        )
+        TrainingBlockSection.objects.create(
+            training_block=self.block, name='Race Specific', order=1,
+            start_date=datetime.date(2026, 2, 2),
+            end_date=datetime.date(2026, 4, 12),
+        )
+        TrainingBlockSection.objects.create(
+            training_block=self.block, name='Taper', order=2,
+            start_date=datetime.date(2026, 4, 13),
+            end_date=datetime.date(2026, 4, 26),
+        )
+        self.url = reverse('block_section_edit', args=[self.block.pk])
+
+    def test_section_edit_lists_existing(self):
+        """GET /blocks/<pk>/edit/sections/ returns existing sections."""
+        response = self.client.get(self.url)
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'Base')
+        self.assertContains(response, 'Race Specific')
+        self.assertContains(response, 'Taper')
+        self.assertContains(response, 'Add Section')
+
+    def test_section_add(self):
+        """POST action=add with valid data creates a new section."""
+        response = self.client.post(self.url, {
+            'action': 'add',
+            'name': 'Recovery Week',
+            'order': 3,
+            'start_date': datetime.date(2026, 2, 2),
+            'end_date': datetime.date(2026, 2, 8),
+        })
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(TrainingBlockSection.objects.filter(training_block=self.block).count(), 4)
+        new_section = TrainingBlockSection.objects.get(training_block=self.block, order=3)
+        self.assertEqual(new_section.name, 'Recovery Week')
+
+    def test_section_update(self):
+        """POST action=update modifies an existing section."""
+        section = TrainingBlockSection.objects.get(training_block=self.block, order=0)
+        response = self.client.post(self.url, {
+            'action': 'update',
+            'section_id': str(section.pk),
+            'name': 'Base (Extended)',
+            'order': 0,
+            'start_date': datetime.date(2026, 1, 5),
+            'end_date': datetime.date(2026, 2, 8),
+        })
+        section.refresh_from_db()
+        self.assertEqual(section.name, 'Base (Extended)')
+        self.assertEqual(
+            TrainingBlockSection.objects.filter(training_block=self.block).count(), 3
+        )
+
+    def test_section_delete(self):
+        """POST action=delete removes the specified section."""
+        section = TrainingBlockSection.objects.get(training_block=self.block, order=1)
+        response = self.client.post(self.url, {
+            'action': 'delete',
+            'section_id': str(section.pk),
+        })
+        self.assertEqual(
+            TrainingBlockSection.objects.filter(training_block=self.block).count(), 2
+        )
+        self.assertFalse(
+            TrainingBlockSection.objects.filter(pk=section.pk).exists()
+        )
+
+    def test_section_reset_to_default(self):
+        """POST to the reset confirmation URL regenerates Base/RaceSpecific/Taper."""
+        # Delete all existing sections first
+        TrainingBlockSection.objects.filter(training_block=self.block).delete()
+        self.assertEqual(TrainingBlockSection.objects.filter(training_block=self.block).count(), 0)
+
+        # Reset via the confirmation page URL (no longer handled inline in block_section_edit)
+        reset_url = reverse('block_section_reset_confirm', kwargs={'pk': self.block.pk})
+        response = self.client.post(reset_url)
+        self.assertEqual(response.status_code, 302)
+        sections = TrainingBlockSection.objects.filter(training_block=self.block).order_by('order')
+        self.assertEqual(sections.count(), 3)
+        self.assertEqual(sections[0].name, 'Base')
+        self.assertEqual(sections[1].name, 'Race Specific')
+        self.assertEqual(sections[2].name, 'Taper')
+
+    def test_section_reset_confirm_renders_page(self):
+        """GET on the reset confirmation URL renders the confirmation page with sections listed."""
+        reset_url = reverse('block_section_reset_confirm', kwargs={'pk': self.block.pk})
+        response = self.client.get(reset_url)
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'This action cannot be undone')
+
+    def test_section_form_rejects_duplicate_order(self):
+        """TrainingBlockSectionForm.clean() rejects duplicate order within the same block."""
+        form = TrainingBlockSectionForm(
+            data={
+                'name': 'Extra Section',
+                'order': 0,  # Already exists with order=0 in setUp
+                'start_date': datetime.date(2026, 1, 5),
+                'end_date': datetime.date(2026, 2, 1),
+            },
+            training_block=self.block,
+        )
+        self.assertFalse(form.is_valid())
+        self.assertIn('order', form.errors)
+
 
     def test_end_date_before_start_date_raises_validation_error(self):
         """end_date < start_date → raises ValidationError."""
