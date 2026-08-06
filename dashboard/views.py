@@ -2,7 +2,8 @@ import json
 import os
 import time
 from datetime import date, datetime, timedelta
-from django.shortcuts import render, redirect
+from django.shortcuts import render, redirect, get_object_or_404
+from django.db import transaction
 from django.db.models import Sum, Avg, Count
 from django.db.models.functions import TruncWeek, TruncMonth
 from django.http import HttpResponse
@@ -477,16 +478,14 @@ def block_create(request):
 
 def block_edit(request, pk):
     """
-    Tabbed edit landing page for a TrainingBlock.
-
-    Redirects to the Details tab by default. Returns 404 if the block
+    Redirect to the Details tab for the edit UI. Returns 404 if the block
     doesn't exist (otherwise we'd 302 into a 404 from the destination,
     which is misleading).
     """
     from django.http import Http404
     if not TrainingBlock.objects.filter(pk=pk).exists():
         raise Http404("Training block not found")
-    return redirect('block_detail_edit', block_id=pk)
+    return redirect('block_detail_edit', block_pk=pk)
 
 
 def block_section_edit(request, pk):
@@ -530,11 +529,11 @@ def block_section_edit(request, pk):
 
         elif action == 'update':
             section_id = request.POST.get('section_id')
-            try:
-                section = TrainingBlockSection.objects.get(pk=section_id, training_block=training_block)
-            except TrainingBlockSection.DoesNotExist:
-                from django.http import Http404
-                raise Http404("Section not found")
+            section = get_object_or_404(
+                TrainingBlockSection,
+                pk=section_id,
+                training_block=training_block,
+            )
             section_form = TrainingBlockSectionForm(
                 request.POST,
                 instance=section,
@@ -547,20 +546,22 @@ def block_section_edit(request, pk):
 
         elif action == 'delete':
             section_id = request.POST.get('section_id')
-            try:
-                section = TrainingBlockSection.objects.get(pk=section_id, training_block=training_block)
-            except TrainingBlockSection.DoesNotExist:
-                pass
-            else:
-                section.delete()
+            section = get_object_or_404(
+                TrainingBlockSection,
+                pk=section_id,
+                training_block=training_block,
+            )
+            section.delete()
             return redirect('block_section_edit', pk=pk)
 
         elif action == 'reset':
-            # Require explicit confirm_reset to prevent accidental resets
-            if request.POST.get('confirm_reset') == 'yes':
-                TrainingBlockSection.objects.filter(training_block=training_block).delete()
-                create_sections_for_block(training_block)
-                return redirect('block_section_edit', pk=pk)
+            # Reset is no longer handled inline — the form on block_edit_sections.html
+            # now links to block_section_reset_confirm, which handles GET (confirm page)
+            # and POST (actual reset). This branch is kept for backwards compatibility
+            # with any bookmarked POSTs but should not be reachable from the UI.
+            pass
+
+        return redirect('block_section_edit', pk=pk)
 
     context = {
         'training_block': training_block,
@@ -571,31 +572,30 @@ def block_section_edit(request, pk):
     return render(request, 'blocks/block_edit_sections.html', context)
 
 
-def block_detail_edit(request, block_id):
+def block_detail_edit(request, block_pk):
     """Edit the TrainingBlock + A Race details in a single form."""
-    from django.http import Http404
-
-    try:
-        training_block = TrainingBlock.objects.select_related('a_race').get(id=block_id)
-    except TrainingBlock.DoesNotExist:
-        raise Http404("Training block not found")
+    training_block = get_object_or_404(
+        TrainingBlock.objects.select_related('a_race'),
+        pk=block_pk,
+    )
 
     if request.method == 'POST':
         form = BlockDetailsEditForm(request.POST, instance=training_block, arace=training_block.a_race)
         if form.is_valid():
-            training_block = form.save(commit=False)
-            # Sync block fields
-            if not training_block.name:
-                training_block.name = f"{form.cleaned_data['a_race_name']} Block"
-            training_block.save()
-            # Sync A race fields
-            arace = training_block.a_race
-            arace.name = form.cleaned_data.get('a_race_name', arace.name)
-            arace.date = form.cleaned_data.get('a_race_date', arace.date)
-            arace.goal_time = form.cleaned_data.get('a_race_goal_time', arace.goal_time)
-            arace.feeling = form.cleaned_data.get('a_race_feeling', arace.feeling)
-            arace.notes = form.cleaned_data.get('a_race_notes', arace.notes)
-            arace.save()
+            with transaction.atomic():
+                training_block = form.save(commit=False)
+                # Sync block fields
+                if not training_block.name:
+                    training_block.name = f"{form.cleaned_data['a_race_name']} Block"
+                training_block.save()
+                # Sync A race fields (also inside the transaction so partial saves can't desync dates)
+                arace = training_block.a_race
+                arace.name = form.cleaned_data.get('a_race_name', arace.name)
+                arace.date = form.cleaned_data.get('a_race_date', arace.date)
+                arace.goal_time = form.cleaned_data.get('a_race_goal_time', arace.goal_time)
+                arace.feeling = form.cleaned_data.get('a_race_feeling', arace.feeling)
+                arace.notes = form.cleaned_data.get('a_race_notes', arace.notes)
+                arace.save()
             return redirect('block_detail', block_id=training_block.id)
     else:
         form = BlockDetailsEditForm(instance=training_block, arace=training_block.a_race)
@@ -605,6 +605,30 @@ def block_detail_edit(request, block_id):
         'training_block': training_block,
     }
     return render(request, 'blocks/block_edit_details.html', context)
+
+
+def block_section_reset_confirm(request, pk):
+    """
+    Confirmation page for resetting a TrainingBlock's sections to defaults.
+
+    GET  — render confirmation showing the sections that will be deleted.
+    POST — actually delete and recreate. Redirects back to section edit.
+    """
+    training_block = get_object_or_404(
+        TrainingBlock.objects.prefetch_related('sections'),
+        pk=pk,
+    )
+
+    if request.method == 'POST':
+        TrainingBlockSection.objects.filter(training_block=training_block).delete()
+        create_sections_for_block(training_block)
+        return redirect('block_section_edit', pk=pk)
+
+    sections = training_block.sections.all().order_by('order')
+    return render(request, 'blocks/block_section_reset_confirm.html', {
+        'training_block': training_block,
+        'sections': sections,
+    })
 
 
 def block_detail(request, block_id):

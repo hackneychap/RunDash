@@ -842,21 +842,27 @@ class BlockSectionEditViewTests(TestCase):
         )
 
     def test_section_reset_to_default(self):
-        """POST action=reset with confirm_reset=yes regenerates Base/RaceSpecific/Taper."""
+        """POST to the reset confirmation URL regenerates Base/RaceSpecific/Taper."""
         # Delete all existing sections first
         TrainingBlockSection.objects.filter(training_block=self.block).delete()
         self.assertEqual(TrainingBlockSection.objects.filter(training_block=self.block).count(), 0)
 
-        # Reset
-        response = self.client.post(self.url, {
-            'action': 'reset',
-            'confirm_reset': 'yes',
-        })
+        # Reset via the confirmation page URL (no longer handled inline in block_section_edit)
+        reset_url = reverse('block_section_reset_confirm', kwargs={'pk': self.block.pk})
+        response = self.client.post(reset_url)
+        self.assertEqual(response.status_code, 302)
         sections = TrainingBlockSection.objects.filter(training_block=self.block).order_by('order')
         self.assertEqual(sections.count(), 3)
         self.assertEqual(sections[0].name, 'Base')
         self.assertEqual(sections[1].name, 'Race Specific')
         self.assertEqual(sections[2].name, 'Taper')
+
+    def test_section_reset_confirm_renders_page(self):
+        """GET on the reset confirmation URL renders the confirmation page with sections listed."""
+        reset_url = reverse('block_section_reset_confirm', kwargs={'pk': self.block.pk})
+        response = self.client.get(reset_url)
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'This action cannot be undone')
 
     def test_section_form_rejects_duplicate_order(self):
         """TrainingBlockSectionForm.clean() rejects duplicate order within the same block."""

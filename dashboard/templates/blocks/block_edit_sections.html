@@ -133,7 +133,7 @@
     </div>
 </div>
 
-<!-- Reset to Default -->
+<!-- Reset to Default — links to confirmation page (destructive action) -->
 <div class="card bg-base-100 shadow-xl border border-white/5">
     <div class="card-body">
         <h2 class="card-title text-xl mb-2">
@@ -146,18 +146,9 @@
             Deletes all existing sections and regenerates the standard Base / Race Specific / Taper structure.
             <strong class="text-warning">This cannot be undone.</strong>
         </p>
-
-        <form method="POST" action="{% url 'block_section_edit' training_block.id %}">
-            {% csrf_token %}
-            <input type="hidden" name="action" value="reset">
-            <div class="flex flex-col sm:flex-row gap-3 items-start sm:items-center">
-                <label class="flex items-center gap-2 cursor-pointer">
-                    <input type="checkbox" name="confirm_reset" value="yes" class="checkbox checkbox-warning" required>
-                    <span class="label-text text-sm">I understand this will permanently delete all existing sections</span>
-                </label>
-                <button type="submit" class="btn btn-warning btn-sm">Reset to Default Sections</button>
-            </div>
-        </form>
+        <a href="{% url 'block_section_reset_confirm' training_block.id %}" class="btn btn-warning btn-sm self-start">
+            Reset to Default Sections
+        </a>
     </div>
 </div>
 

@@ -9,7 +9,8 @@ urlpatterns = [
     path('blocks/<int:block_id>/', views.block_detail, name='block_detail'),
     path('blocks/<int:pk>/edit/', views.block_edit, name='block_edit'),
     path('blocks/<int:pk>/edit/sections/', views.block_section_edit, name='block_section_edit'),
-    path('blocks/<int:block_id>/edit/details/', views.block_detail_edit, name='block_detail_edit'),
+    path('blocks/<int:pk>/edit/sections/reset/', views.block_section_reset_confirm, name='block_section_reset_confirm'),
+    path('blocks/<int:block_pk>/edit/details/', views.block_detail_edit, name='block_detail_edit'),
     path('blocks/compare/', views.block_compare, name='block_compare'),
     path('blocks/new/', views.block_create, name='block_create'),
 ]
