@@ -177,8 +177,8 @@ class BRaceForm(forms.ModelForm):
         fields = ['name', 'date', 'distance_km', 'feeling', 'notes']
         widgets = {
             'date': forms.DateInput(attrs={'type': 'date', 'class': 'input input-bordered w-full'}),
-            'name': forms.TextInput(attrs={'class': 'input input-bordered w-full'}),
-            'distance_km': forms.NumberInput(attrs={'class': 'input input-bordered w-full', 'step': '0.01'}),
+            'name': forms.TextInput(attrs={'class': 'input input-bordered w-full', 'autofocus': 'autofocus'}),
+            'distance_km': forms.NumberInput(attrs={'class': 'input input-bordered w-full', 'step': '0.1', 'min': '0'}),
             'feeling': forms.Textarea(attrs={'class': 'textarea textarea-bordered w-full', 'rows': 2}),
             'notes': forms.Textarea(attrs={'class': 'textarea textarea-bordered w-full', 'rows': 2}),
         }
