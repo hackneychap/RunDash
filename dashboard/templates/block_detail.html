@@ -189,7 +189,7 @@
                     {% for stat in weekly_stats %}
                     <tr class="{% if is_active and stat.week_number == current_week %}bg-primary/10{% endif %}">
                         <td class="font-bold">
-                            Week {{ stat.week_number }}
+                            {{ stat.week_label }}
                             {% if is_active and stat.week_number == current_week %}
                                 <span class="badge badge-primary badge-sm ml-1">Current</span>
                             {% endif %}

@@ -1425,6 +1425,84 @@ class BlockDetailBRaceButtonsTests(TestCase):
         self.assertContains(response, 'id="brace-edit-modal"')
 
 
+class BlockDetailWeekBucketTests(TestCase):
+    """Block detail weeks are Monday-anchored calendar weeks clipped to the block."""
+
+    def _block(self, start, end):
+        a_race = ARace.objects.create(name='Race', date=end)
+        return TrainingBlock.objects.create(
+            a_race=a_race,
+            name='Week Block',
+            start_date=start,
+            end_date=end,
+        )
+
+    def _run(self, block, activity_id, date, distance_km):
+        return RunActivity.objects.create(
+            training_block=block,
+            activity_id=activity_id,
+            date=date,
+            distance_km=distance_km,
+            duration_minutes=30.0,
+            elevation_gain=10.0,
+        )
+
+    def _stats(self, block):
+        response = self.client.get(reverse('block_detail', kwargs={'block_id': block.pk}))
+        self.assertEqual(response.status_code, 200)
+        return response.context['weekly_stats']
+
+    def test_weeks_are_monday_anchored(self):
+        block = self._block(datetime.date(2026, 11, 1), datetime.date(2027, 2, 21))
+        self._run(block, 'week_anchor_1', datetime.date(2026, 11, 1), 5.0)
+        self._run(block, 'week_anchor_2', datetime.date(2026, 11, 2), 7.0)
+        self._run(block, 'week_anchor_3', datetime.date(2026, 11, 3), 3.0)
+        stats = self._stats(block)
+        self.assertEqual(len(stats), 2)
+        self.assertEqual(stats[0]['week_number'], 1)
+        self.assertEqual(stats[0]['week_range'], '01 Nov–01 Nov')
+        self.assertEqual(stats[0]['distance'], 5.0)
+        self.assertEqual(stats[1]['week_number'], 2)
+        self.assertEqual(stats[1]['week_range'], '02 Nov–08 Nov')
+        self.assertEqual(stats[1]['run_count'], 2)
+        self.assertEqual(stats[1]['distance'], 10.0)
+
+    def test_week_labels_carry_a_date_range(self):
+        import re
+        block = self._block(datetime.date(2026, 11, 1), datetime.date(2027, 2, 21))
+        self._run(block, 'label_1', datetime.date(2026, 11, 1), 5.0)
+        self._run(block, 'label_2', datetime.date(2026, 11, 9), 6.0)
+        stats = self._stats(block)
+        self.assertEqual(len(stats), 3)
+        pattern = r'^Week \d+ · \d{2} [A-Za-z]{3}–\d{2} [A-Za-z]{3}$'
+        for stat in stats:
+            self.assertIn('·', stat['week_label'])
+            self.assertRegex(stat['week_label'], pattern)
+        self.assertEqual(stats[0]['week_label'], 'Week 1 · 01 Nov–01 Nov')
+
+    def test_four_week_block_has_no_phantom_week(self):
+        block = self._block(datetime.date(2026, 7, 20), datetime.date(2026, 8, 16))
+        self._run(block, 'four_1', datetime.date(2026, 7, 21), 5.0)
+        self._run(block, 'four_2', datetime.date(2026, 7, 28), 6.0)
+        self._run(block, 'four_3', datetime.date(2026, 8, 4), 7.0)
+        self._run(block, 'four_4', datetime.date(2026, 8, 11), 8.0)
+        response = self.client.get(reverse('block_detail', kwargs={'block_id': block.pk}))
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context['block_duration_weeks'], 4)
+        stats = response.context['weekly_stats']
+        self.assertEqual([s['week_number'] for s in stats], [1, 2, 3, 4])
+        self.assertNotIn(5, [s['week_number'] for s in stats])
+
+    def test_interior_empty_week_is_kept_as_zero(self):
+        block = self._block(datetime.date(2026, 7, 6), datetime.date(2026, 7, 26))
+        self._run(block, 'gap_1', datetime.date(2026, 7, 7), 5.0)
+        self._run(block, 'gap_3', datetime.date(2026, 7, 21), 9.0)
+        stats = self._stats(block)
+        self.assertEqual(len(stats), 3)
+        self.assertEqual(stats[1]['run_count'], 0)
+        self.assertEqual(stats[1]['distance'], 0)
+
+
 # -------------------------------------------------------------------
 # Section validation (overlaps / gaps), seed button, nav highlight
 # -------------------------------------------------------------------

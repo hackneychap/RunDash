@@ -733,6 +733,10 @@ def block_section_reset_confirm(request, pk):
     })
 
 
+def _week_start(d):
+    return d - timedelta(days=d.weekday())  # Monday of d's week
+
+
 def block_detail(request, block_id):
     """Detail page for a single training block."""
     from .models import TrainingBlock, ARace, TrainingBlockSection, BRace
@@ -758,36 +762,56 @@ def block_detail(request, block_id):
         days_to_race = (a_race.date - activity.date).days
         activity.weeks_out = round(days_to_race / 7, 1)
     
-    # Group runs by week number (counting from block start)
+    # Monday-anchored calendar weeks, clipped to the block's own boundaries
+    block_start = training_block.start_date
+    block_end = training_block.end_date
+    buckets = []
+    cursor = _week_start(block_start)
+    while cursor <= block_end:
+        clipped_start = max(cursor, block_start)
+        clipped_end = min(cursor + timedelta(days=6), block_end)
+        buckets.append({'key': cursor, 'start': clipped_start, 'end': clipped_end})
+        cursor += timedelta(days=7)
+    bucket_index = {b['key']: i for i, b in enumerate(buckets)}
+
+    # Group runs by bucket index (0-based position in the full bucket list)
     weekly_data = defaultdict(lambda: {'distance': 0, 'duration': 0, 'elevation': 0, 'tss': 0, 'run_count': 0})
-    
+
     for activity in activities:
-        # Calculate week number from block start
-        days_since_start = (activity.date - training_block.start_date).days
-        week_num = (days_since_start // 7) + 1  # Week 1, Week 2, etc.
-        activity.week_number = week_num
-        
-        weekly_data[week_num]['distance'] += activity.distance_km or 0
-        weekly_data[week_num]['duration'] += activity.duration_minutes or 0
-        weekly_data[week_num]['elevation'] += activity.elevation_gain or 0
-        weekly_data[week_num]['tss'] += activity.tss or 0
-        weekly_data[week_num]['run_count'] += 1
-    
-    # Convert to sorted list for template
+        bucket_i = bucket_index.get(_week_start(activity.date))
+        activity.week_number = bucket_i + 1 if bucket_i is not None else None
+        if bucket_i is None:
+            continue
+
+        weekly_data[bucket_i]['distance'] += activity.distance_km or 0
+        weekly_data[bucket_i]['duration'] += activity.duration_minutes or 0
+        weekly_data[bucket_i]['elevation'] += activity.elevation_gain or 0
+        weekly_data[bucket_i]['tss'] += activity.tss or 0
+        weekly_data[bucket_i]['run_count'] += 1
+
+    # Keep buckets with runs, plus empty buckets strictly between the first and last run bucket
+    populated = [i for i in range(len(buckets)) if weekly_data.get(i, {}).get('run_count')]
     weekly_stats = []
-    for week_num in sorted(weekly_data.keys()):
-        data = weekly_data[week_num]
-        weekly_stats.append({
-            'week_number': week_num,
-            'distance': round(data['distance'], 1),
-            'duration': round(data['duration'] / 60, 1),  # Convert to hours
-            'elevation': round(data['elevation'], 0),
-            'tss': round(data['tss'], 1),
-            'run_count': data['run_count'],
-        })
-    
+    if populated:
+        for i in range(populated[0], populated[-1] + 1):
+            bucket = buckets[i]
+            data = weekly_data[i]
+            week_number = i + 1
+            weekly_stats.append({
+                'week_number': week_number,
+                'week_label': f"Week {week_number} · {bucket['start']:%d %b}–{bucket['end']:%d %b}",
+                'week_range': f"{bucket['start']:%d %b}–{bucket['end']:%d %b}",
+                'week_start': bucket['start'],
+                'week_end': bucket['end'],
+                'distance': round(data['distance'], 1),
+                'duration': round(data['duration'] / 60, 1),  # Convert to hours
+                'elevation': round(data['elevation'], 0),
+                'tss': round(data['tss'], 1),
+                'run_count': data['run_count'],
+            })
+
     # Prepare chart data
-    chart_labels = [f"Week {s['week_number']}" for s in weekly_stats]
+    chart_labels = [s['week_label'] for s in weekly_stats]
     chart_distance = [s['distance'] for s in weekly_stats]
     chart_tss = [s['tss'] for s in weekly_stats]
     
@@ -798,12 +822,13 @@ def block_detail(request, block_id):
     # Calculate current week number if active
     current_week = None
     if is_active:
-        days_since_start = (today - training_block.start_date).days
-        current_week = (days_since_start // 7) + 1
+        for i, bucket in enumerate(buckets):
+            if bucket['start'] <= today <= bucket['end']:
+                current_week = i + 1
+                break
     
     # Block duration in weeks
-    block_duration_days = (training_block.end_date - training_block.start_date).days
-    block_duration_weeks = (block_duration_days // 7) + 1
+    block_duration_weeks = len(buckets)
     
     # Days to race
     days_to_race = (a_race.date - today).days
