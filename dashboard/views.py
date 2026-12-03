@@ -587,7 +587,14 @@ def block_section_edit(request, pk):
                 section.training_block = training_block
                 section.save()
                 return redirect('block_section_edit', pk=pk)
-            form_error = section_form.errors
+            # Invalid add: render the page with the errors instead of falling through to the
+            # redirect below, which silently discarded them.
+            return render(request, 'blocks/block_edit_sections.html', {
+                'training_block': training_block,
+                'sections': sections,
+                'section_form': section_form,
+                'form_error': section_form.errors,
+            })
 
         elif action == 'update':
             section_id = request.POST.get('section_id')
@@ -602,12 +609,29 @@ def block_section_edit(request, pk):
                 training_block=training_block,
             )
             if section_form.is_valid():
-                section_form.save()
+                following_moved = False
+                with transaction.atomic():
+                    section_form.save()
+                    following = getattr(section_form, 'chain_next', None)
+                    if following is not None:
+                        desired_start = section.end_date + timedelta(days=1)
+                        if following.start_date != desired_start:
+                            following.start_date = desired_start
+                            following.save(update_fields=['start_date'])
+                            following_moved = True
                 if is_htmx:
-                    return render(request, 'blocks/_section_display_row.html', {
+                    first = render(request, 'blocks/_section_display_row.html', {
                         'section': section,
                         'training_block': training_block,
                     })
+                    if following_moved:
+                        second = render(request, 'blocks/_section_display_row.html', {
+                            'section': following,
+                            'training_block': training_block,
+                            'oob': True,
+                        })
+                        return HttpResponse(first.content + second.content)
+                    return first
                 return redirect('block_section_edit', pk=pk)
             if is_htmx:
                 # NOTE: htmx only swaps 2xx responses by default — returning 422 here means the browser

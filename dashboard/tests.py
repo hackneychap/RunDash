@@ -996,6 +996,69 @@ class BlockSectionEditViewTests(TestCase):
         self.assertEqual(response.content.decode().strip(), '')
         self.assertFalse(TrainingBlockSection.objects.filter(pk=section.pk).exists())
 
+    def _chain_payload(self, base, end_date):
+        return {
+            'action': 'update',
+            'section_id': str(base.pk),
+            'name': base.name,
+            'order': base.order,
+            'start_date': base.start_date,
+            'end_date': end_date,
+        }
+
+    def test_extending_end_chains_next_start(self):
+        """Extending Base into Race Specific moves Race Specific's start to end + 1 day."""
+        base = TrainingBlockSection.objects.get(training_block=self.block, order=0)
+        race_specific = TrainingBlockSection.objects.get(training_block=self.block, order=1)
+        response = self.client.post(self.url, self._chain_payload(base, datetime.date(2026, 2, 10)))
+        self.assertEqual(response.status_code, 302)
+        base.refresh_from_db()
+        race_specific.refresh_from_db()
+        self.assertEqual(base.end_date, datetime.date(2026, 2, 10))
+        self.assertEqual(race_specific.start_date, datetime.date(2026, 2, 11))
+
+    def test_shrinking_end_chains_next_earlier(self):
+        """Shrinking Base lets Race Specific start earlier at end + 1 day."""
+        base = TrainingBlockSection.objects.get(training_block=self.block, order=0)
+        race_specific = TrainingBlockSection.objects.get(training_block=self.block, order=1)
+        self.client.post(self.url, self._chain_payload(base, datetime.date(2026, 1, 20)))
+        race_specific.refresh_from_db()
+        self.assertEqual(race_specific.start_date, datetime.date(2026, 1, 21))
+
+    def test_chain_rejected_when_no_room(self):
+        """Extending Base to Race Specific's end date is rejected and nothing changes."""
+        base = TrainingBlockSection.objects.get(training_block=self.block, order=0)
+        race_specific = TrainingBlockSection.objects.get(training_block=self.block, order=1)
+        response = self.client.post(
+            self.url,
+            self._chain_payload(base, datetime.date(2026, 4, 12)),
+            HTTP_HX_REQUEST='true',
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'would leave no room')
+        base.refresh_from_db()
+        race_specific.refresh_from_db()
+        self.assertEqual(base.end_date, datetime.date(2026, 2, 1))
+        self.assertEqual(race_specific.start_date, datetime.date(2026, 2, 2))
+
+    def test_htmx_chain_returns_both_rows(self):
+        """HTMX chained update returns the edited row plus an OOB row for the neighbour."""
+        base = TrainingBlockSection.objects.get(training_block=self.block, order=0)
+        race_specific = TrainingBlockSection.objects.get(training_block=self.block, order=1)
+        response = self.client.post(
+            self.url,
+            self._chain_payload(base, datetime.date(2026, 2, 10)),
+            HTTP_HX_REQUEST='true',
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, f'section-row-{base.pk}')
+        self.assertContains(response, f'section-row-{race_specific.pk}')
+        self.assertContains(response, 'hx-swap-oob="true"')
+        self.assertNotContains(response, '<html')
+        base.refresh_from_db()
+        race_specific.refresh_from_db()
+        self.assertEqual(base.end_date, datetime.date(2026, 2, 10))
+        self.assertEqual(race_specific.start_date, datetime.date(2026, 2, 11))
 
     def test_end_date_before_start_date_raises_validation_error(self):
         """end_date < start_date → raises ValidationError."""
@@ -1549,3 +1612,49 @@ class CreateSectionsForBlockTests(TestCase):
         create_sections_for_block(block)
         self._assert_sane(block)
         self.assertEqual(block.sections.count(), 1)
+
+
+class SectionAddValidationTests(TestCase):
+    """Adding a section does not chain, so a new section must still tile: no gap, no overlap."""
+
+    def setUp(self):
+        race = ARace.objects.create(name="Add Validation Race", date=datetime.date(2026, 3, 15))
+        self.block = TrainingBlock.objects.create(
+            a_race=race, name="Add Validation Block",
+            start_date=datetime.date(2026, 1, 5), end_date=datetime.date(2026, 3, 15),
+        )
+        TrainingBlockSection.objects.create(
+            training_block=self.block, name='Base', order=0,
+            start_date=datetime.date(2026, 1, 5), end_date=datetime.date(2026, 1, 31),
+        )
+        TrainingBlockSection.objects.create(
+            training_block=self.block, name='Taper', order=1,
+            start_date=datetime.date(2026, 2, 15), end_date=datetime.date(2026, 3, 15),
+        )
+        self.url = reverse('block_section_edit', args=[self.block.pk])
+
+    def test_add_gap_to_next_rejected(self):
+        response = self.client.post(self.url, {
+            'action': 'add', 'name': 'Mid Block', 'order': 2,
+            'start_date': datetime.date(2026, 2, 1),
+            'end_date': datetime.date(2026, 2, 5),
+        })
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'Gap between this section')
+        self.assertEqual(
+            TrainingBlockSection.objects.filter(training_block=self.block).count(), 2
+        )
+
+    def test_add_overlapping_next_rejected(self):
+        response = self.client.post(self.url, {
+            'action': 'add', 'name': 'Mid Block', 'order': 2,
+            'start_date': datetime.date(2026, 2, 1),
+            'end_date': datetime.date(2026, 2, 20),
+        })
+        self.assertEqual(response.status_code, 200)
+        # Django escapes the apostrophes in "overlaps 'Taper'", so assert on the parts.
+        self.assertContains(response, 'overlaps')
+        self.assertContains(response, 'Taper')
+        self.assertEqual(
+            TrainingBlockSection.objects.filter(training_block=self.block).count(), 2
+        )

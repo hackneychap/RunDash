@@ -1,4 +1,4 @@
-<tr id="section-row-{{ section.id }}">
+<tr id="section-row-{{ section.id }}"{% if oob %} hx-swap-oob="true"{% endif %}>
     <td class="font-mono text-sm">{{ section.order }}</td>
     <td>
         <span class="badge badge-lg

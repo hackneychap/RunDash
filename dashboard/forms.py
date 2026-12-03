@@ -138,6 +138,7 @@ class TrainingBlockSectionForm(forms.ModelForm):
         start = cleaned_data.get('start_date')
         end = cleaned_data.get('end_date')
         order = cleaned_data.get('order')
+        self.chain_next = None
 
         if self.training_block:
             # Dates must fall within the parent block range
@@ -165,9 +166,22 @@ class TrainingBlockSectionForm(forms.ModelForm):
                     others_qs = others_qs.exclude(pk=self.instance.pk)
                 others = sorted(others_qs, key=lambda o: o.start_date)
 
-                # Rule A: no overlaps (touching ranges are allowed)
+                # Chaining only applies to an UPDATE of an existing section: the view moves `following`
+                # to start at our end + 1. On an ADD nothing chains, so the following section must be
+                # validated normally (overlap and gap both still count).
+                is_update = bool(self.instance and self.instance.pk)
+                following = None
+                if is_update:
+                    following = min(
+                        (o for o in others if o.start_date > start),
+                        key=lambda o: o.start_date,
+                        default=None,
+                    )
+                self.chain_next = following
+
+                # Rule A: no overlaps (touching ranges are allowed); an overlapping `following` is chained instead
                 overlap = next(
-                    (o for o in others if o.start_date <= end and o.end_date >= start),
+                    (o for o in others if o is not following and o.start_date <= end and o.end_date >= start),
                     None,
                 )
                 if overlap:
@@ -176,21 +190,29 @@ class TrainingBlockSectionForm(forms.ModelForm):
                         f"This section overlaps '{overlap.name}' "
                         f"({overlap.start_date:%d %b %Y} - {overlap.end_date:%d %b %Y}).",
                     )
-                else:
+                if following and end >= following.end_date:
+                    self.add_error(
+                        'end_date',
+                        f"Extending this section to {end:%d %b %Y} would leave no room for '{following.name}' "
+                        f"(it ends {following.end_date:%d %b %Y}).",
+                    )
+                elif not overlap:
                     # Rule B: no gaps between adjacent sections; the block's own edges stay open,
                     # because a block can begin mid-week while sections are Monday-anchored.
                     prev = next((o for o in reversed(others) if o.end_date < start), None)
-                    nxt = next((o for o in others if o.start_date > end), None)
                     if prev and (start - prev.end_date).days > 1:
                         self.add_error(
                             'start_date',
                             f"Gap between '{prev.name}' (ends {prev.end_date:%d %b %Y}) and this section.",
                         )
-                    if nxt and (nxt.start_date - end).days > 1:
-                        self.add_error(
-                            'end_date',
-                            f"Gap between this section and '{nxt.name}' (starts {nxt.start_date:%d %b %Y}).",
-                        )
+                    # Forward gaps are only an error when nothing will be chained into them (i.e. on add).
+                    if following is None:
+                        nxt = next((o for o in others if o.start_date > end), None)
+                        if nxt and (nxt.start_date - end).days > 1:
+                            self.add_error(
+                                'end_date',
+                                f"Gap between this section and '{nxt.name}' (starts {nxt.start_date:%d %b %Y}).",
+                            )
 
         return cleaned_data
 
