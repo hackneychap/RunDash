@@ -1,242 +1,231 @@
 {% extends 'base.html' %}
 {% block content %}
+<div class="block-page">
 
 <!-- Block Header -->
-<div class="flex flex-col md:flex-row justify-between items-start md:items-center mb-8 gap-4">
+<div class="block-head">
     <div>
-        <h1 class="text-4xl font-extrabold tracking-tight">{{ training_block.name }}</h1>
-        <p class="text-base-content/70 mt-2">
-            {{ training_block.start_date|date:"M d, Y" }} — {{ training_block.end_date|date:"M d, Y" }}
+        <h1 class="block-title disp">{{ training_block.name }}</h1>
+        <div class="block-meta">
+            <span>{{ training_block.start_date|date:"d M Y" }} &ndash; {{ training_block.end_date|date:"d M Y" }}</span>
             {% if is_active %}
-                <span class="badge badge-success ml-2">Active</span>
+                <span class="state">Active</span>
             {% endif %}
-        </p>
+        </div>
     </div>
-    <div class="flex items-center gap-2">
-        <a href="{% url 'block_edit' training_block.id %}" class="btn btn-ghost">
-            Edit Block
-        </a>
-        <a href="{% url 'dashboard' %}" class="btn btn-ghost">
-            <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18" />
-            </svg>
-            Back to Dashboard
-        </a>
+    <div class="block-links">
+        <a href="{% url 'block_edit' training_block.id %}" class="link-quiet">Edit Block</a>
+        <a href="{% url 'dashboard' %}" class="link-quiet">Back to Dashboard</a>
     </div>
 </div>
 
-<!-- A Race Info Card -->
-<div class="card bg-base-100 shadow-xl border border-white/5 mb-8">
-    <div class="card-body">
-        <h2 class="card-title text-xl mb-4">
-            <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6 text-primary" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z" />
-            </svg>
-            A Race: {{ a_race.name }}
-        </h2>
-        <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
-            <div class="stat bg-base-200 rounded-xl p-4">
-                <div class="stat-title">Date</div>
-                <div class="stat-value text-lg">{{ a_race.date|date:"M d, Y" }}</div>
-            </div>
-            <div class="stat bg-base-200 rounded-xl p-4">
-                <div class="stat-title">Goal Time</div>
-                <div class="stat-value text-lg">{% if a_race.goal_time %}{{ a_race.goal_time }}{% else %}<span class="text-base-content/50">Not set</span>{% endif %}</div>
-            </div>
-            <div class="stat bg-base-200 rounded-xl p-4">
-                <div class="stat-title">Days to Race</div>
-                <div class="stat-value text-lg">
-                    {% if days_to_race > 0 %}{{ days_to_race }}{% elif days_to_race == 0 %}<span class="text-success">Race Day!</span>{% else %}<span class="text-base-content/50">{{ days_to_race|add:"0"|floatformat:0 }} days ago</span>{% endif %}
-                </div>
-            </div>
-            <div class="stat bg-base-200 rounded-xl p-4">
-                <div class="stat-title">Feeling</div>
-                <div class="stat-value text-lg">{% if a_race.feeling %}{{ a_race.feeling }}{% else %}<span class="text-base-content/50">Not recorded</span>{% endif %}</div>
-            </div>
-        </div>
+<!-- A Race -->
+<div class="race-grid">
+    <div class="card-c race-cell">
+        <p class="race-label">A race</p>
+        <p class="race-value">{{ a_race.name }}</p>
+    </div>
+    <div class="card-c race-cell">
+        <p class="race-label">Race date</p>
+        <p class="race-value">{{ a_race.date|date:"d M Y" }}</p>
+    </div>
+    <div class="card-c race-cell">
+        <p class="race-label">Goal time</p>
+        {% if a_race.goal_time %}
+            <p class="race-value">{{ a_race.goal_time }}</p>
+        {% else %}
+            <p class="race-value empty">Not set</p>
+        {% endif %}
+    </div>
+    <div class="card-c race-cell">
+        <p class="race-label">Days to race</p>
+        <p class="race-value">{% if days_to_race > 0 %}{{ days_to_race }}{% elif days_to_race == 0 %}Race Day!{% else %}{{ days_to_race|add:"0"|floatformat:0 }} days ago{% endif %}</p>
+    </div>
+    <div class="card-c race-cell">
+        <p class="race-label">Feeling</p>
+        {% if a_race.feeling %}
+            <p class="race-value">{{ a_race.feeling }}</p>
+        {% else %}
+            <p class="race-value empty">Not recorded</p>
+        {% endif %}
     </div>
 </div>
 
-<!-- Section Timeline -->
-<div class="card bg-base-100 shadow-xl border border-white/5 mb-8">
-    <div class="card-body">
-        <div class="flex flex-row justify-between items-center mb-4">
-            <h2 class="card-title text-xl mb-0">
-                <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6 text-info" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
-                </svg>
-                Training Sections
-            </h2>
-            <a href="{% url 'block_section_edit' training_block.id %}" class="btn btn-xs btn-ghost">Edit Sections</a>
-        </div>
-        <div class="flex flex-wrap gap-2">
-            {% for section in sections %}
-                <div class="badge badge-lg 
-                    {% if section.name == 'Base' %}badge-info
-                    {% elif section.name == 'Race Specific' %}badge-warning
-                    {% elif section.name == 'Taper' %}badge-success
-                    {% else %}badge-primary{% endif %} p-3">
-                    <span class="font-bold">{{ section.name }}</span>
-                    <span class="ml-2 opacity-75">{{ section.start_date|date:"M d" }} — {{ section.end_date|date:"M d" }}</span>
-                </div>
-            {% empty %}
-                <span class="text-base-content/50">No sections defined</span>
-            {% endfor %}
-        </div>
+<!-- Sections -->
+<section class="panel">
+    <div class="panel-head">
+        <h2 class="panel-title disp">Training sections</h2>
+        <a href="{% url 'block_section_edit' training_block.id %}" class="link-quiet">Edit Sections</a>
     </div>
-</div>
+    <div class="card-c" style="--spine:var(--line)">
+        {% for section in sections %}
+            <div class="sec-row{% if section.start_date <= today and section.end_date >= today %} is-active{% endif %}">
+                <span class="sec-num">{{ forloop.counter|stringformat:"02d" }}</span>
+                <span class="sec-name">{{ section.name }}</span>
+                <span class="sec-range">{{ section.start_date|date:"d M" }} &ndash; {{ section.end_date|date:"d M" }}</span>
+            </div>
+        {% empty %}
+            <div class="sec-row sec-empty">No sections defined</div>
+        {% endfor %}
+    </div>
+</section>
 
 <!-- B Races -->
-<div class="card bg-base-100 shadow-xl border border-white/5 mb-8">
-    <div class="card-body">
-        <div class="flex flex-row justify-between items-center mb-4">
-            <h2 class="card-title text-xl mb-0">
-                <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6 text-secondary" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6" />
-                </svg>
-                B Races
-            </h2>
-            <button class="btn btn-secondary btn-sm"
-                    hx-get="{% url 'brace_add' training_block.pk %}"
-                    hx-target="#brace-modal"
-                    hx-swap="innerHTML">
-                <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4" />
-                </svg>
-                Add B Race
-            </button>
-        </div>
-        <div class="overflow-x-auto">
-            <table class="table table-zebra w-full">
-                <thead>
-                    <tr>
-                        <th>Name</th>
-                        <th>Date</th>
-                        <th>Distance</th>
-                        <th>Feeling</th>
-                        <th class="text-right">Actions</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    {% for race in b_races %}
-                    <tr>
-                        <td class="font-medium">{{ race.name }}</td>
-                        <td>{{ race.date|date:"M d, Y" }}</td>
-                        <td>{{ race.distance_km }} km</td>
-                        <td>{% if race.feeling %}{{ race.feeling }}{% else %}<span class="text-base-content/50">—</span>{% endif %}</td>
-                        <td class="text-right">
-                            <div class="flex flex-row justify-end gap-2">
-                                <button class="btn btn-ghost btn-xs"
-                                        hx-get="{% url 'brace_edit' training_block.pk race.pk %}"
-                                        hx-target="#brace-edit-modal"
-                                        hx-swap="innerHTML">
-                                    Edit
-                                </button>
-                                <a href="{% url 'brace_delete' training_block.pk race.pk %}" class="btn btn-ghost btn-xs text-error">
-                                    <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-                                    </svg>
-                                    Delete
-                                </a>
-                            </div>
-                        </td>
-                    </tr>
-                    {% empty %}
-                    <tr>
-                        <td colspan="5" class="text-center text-base-content/50 py-6">
-                            No B races yet.
-                            <button class="btn btn-secondary btn-xs ml-2"
-                                    hx-get="{% url 'brace_add' training_block.pk %}"
-                                    hx-target="#brace-modal"
-                                    hx-swap="innerHTML">
-                                Add your first B race
-                            </button>
-                        </td>
-                    </tr>
-                    {% endfor %}
-                </tbody>
-            </table>
-        </div>
+<section class="panel">
+    <div class="panel-head">
+        <h2 class="panel-title disp">B races</h2>
+        <button class="btn-c"
+                hx-get="{% url 'brace_add' training_block.pk %}"
+                hx-target="#brace-modal"
+                hx-swap="innerHTML">
+            Add B Race
+        </button>
     </div>
-</div>
+    <div class="tbl-wrap">
+        <table class="tbl">
+            <thead>
+                <tr>
+                    <th>Name</th>
+                    <th>Date</th>
+                    <th class="num">Distance</th>
+                    <th>Feeling</th>
+                    <th class="num">Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for race in b_races %}
+                <tr>
+                    <td class="type">{{ race.name }}</td>
+                    <td>{{ race.date|date:"d M Y" }}</td>
+                    <td class="num">{{ race.distance_km }}<span class="u">km</span></td>
+                    <td>{% if race.feeling %}{{ race.feeling }}{% else %}<span class="u">&mdash;</span>{% endif %}</td>
+                    <td class="num">
+                        <button class="tbl-act"
+                                hx-get="{% url 'brace_edit' training_block.pk race.pk %}"
+                                hx-target="#brace-edit-modal"
+                                hx-swap="innerHTML">
+                            Edit
+                        </button>
+                        <a href="{% url 'brace_delete' training_block.pk race.pk %}" class="tbl-act danger">Delete</a>
+                    </td>
+                </tr>
+                {% empty %}
+                <tr>
+                    <td colspan="5" class="empty-row">
+                        No B races yet.
+                        <button class="tbl-act"
+                                hx-get="{% url 'brace_add' training_block.pk %}"
+                                hx-target="#brace-modal"
+                                hx-swap="innerHTML">
+                            Add your first B race
+                        </button>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
 
 <!-- HTMX modal containers (populated by brace_add / brace_edit views) -->
 <div id="brace-modal"></div>
 <div id="brace-edit-modal"></div>
 
 <!-- Weekly Stats -->
-<div class="card bg-base-100 shadow-xl border border-white/5 mb-8">
-    <div class="card-body">
-        <h2 class="card-title text-xl mb-4">
-            <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6 text-accent" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-            </svg>
-            Weekly Stats
-        </h2>
-        <div class="overflow-x-auto">
-            <table class="table table-zebra w-full">
-                <thead>
-                    <tr>
-                        <th>Week</th>
-                        <th>Runs</th>
-                        <th>Distance (km)</th>
-                        <th>Duration (hrs)</th>
-                        <th>Elevation (m)</th>
-                        <th>TSS</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    {% for stat in weekly_stats %}
-                    <tr class="{% if is_active and stat.week_number == current_week %}bg-primary/10{% endif %}">
-                        <td class="font-bold">
-                            {{ stat.week_label }}
-                            {% if is_active and stat.week_number == current_week %}
-                                <span class="badge badge-primary badge-sm ml-1">Current</span>
-                            {% endif %}
-                        </td>
-                        <td>{{ stat.run_count }}</td>
-                        <td>{{ stat.distance }}</td>
-                        <td>{{ stat.duration }}</td>
-                        <td>{{ stat.elevation|floatformat:0 }}</td>
-                        <td>{{ stat.tss }}</td>
-                    </tr>
-                    {% empty %}
-                    <tr>
-                        <td colspan="6" class="text-center text-base-content/50">No activities recorded</td>
-                    </tr>
-                    {% endfor %}
-                </tbody>
-            </table>
-        </div>
+<section class="panel">
+    <div class="panel-head">
+        <h2 class="panel-title disp">Weekly stats</h2>
     </div>
-</div>
+    <div class="tbl-wrap">
+        <table class="tbl">
+            <thead>
+                <tr>
+                    <th>Week</th>
+                    <th class="num">Runs</th>
+                    <th class="num">Distance</th>
+                    <th class="num">Duration</th>
+                    <th class="num">Elevation</th>
+                    <th class="num">TSS</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for stat in weekly_stats %}
+                <tr{% if is_active and stat.week_number == current_week %} class="is-current"{% endif %}>
+                    <td>
+                        <span class="type wk-name">Week {{ stat.week_number }}{% if is_active and stat.week_number == current_week %}<span class="week-tag">this week</span>{% endif %}</span>
+                        <span class="sub">{{ stat.week_range }}</span>
+                    </td>
+                    <td class="num">{{ stat.run_count }}</td>
+                    <td class="num">{{ stat.distance }}<span class="u">km</span></td>
+                    <td class="num">{{ stat.duration }}<span class="u">h</span></td>
+                    <td class="num">{{ stat.elevation|floatformat:0 }}<span class="u">m</span></td>
+                    <td class="num">{{ stat.tss }}</td>
+                </tr>
+                {% empty %}
+                <tr>
+                    <td colspan="6" class="empty-row">No activities recorded</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
 
 <!-- Charts -->
 {% if chart_labels %}
-<div class="grid grid-cols-1 lg:grid-cols-2 gap-8 mb-8">
-    <div class="card bg-base-100 shadow-xl border border-white/5">
-        <div class="card-body">
-            <h2 class="card-title text-xl mb-4">Weekly Distance (km)</h2>
-            <canvas id="blockDistanceChart"></canvas>
+<section class="panel">
+    <div class="chart-grid">
+        <div class="card-c chart-card" style="--spine:var(--c-distance)">
+            <div class="panel-head"><h2 class="panel-title disp">Weekly Distance (km)</h2></div>
+            <div class="chart-frame"><canvas id="blockDistanceChart"></canvas></div>
         </div>
-    </div>
 
-    <div class="card bg-base-100 shadow-xl border border-white/5">
-        <div class="card-body">
-            <h2 class="card-title text-xl mb-4">Weekly TSS</h2>
-            <canvas id="blockTssChart"></canvas>
+        <div class="card-c chart-card" style="--spine:var(--c-tss)">
+            <div class="panel-head"><h2 class="panel-title disp">Weekly TSS</h2></div>
+            <div class="chart-frame"><canvas id="blockTssChart"></canvas></div>
         </div>
     </div>
-</div>
+</section>
 {% endif %}
 
+</div>
+
 <script>
+    // Role colours come from the theme tokens so cards, tables and charts agree.
+    const cssVar = (n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+    const rgba = (hex, a) => {
+        const n = parseInt(hex.replace('#', ''), 16);
+        return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${a})`;
+    };
+
     // Theme defaults for Chart.js
-    Chart.defaults.color = '#9ca3af';
-    Chart.defaults.font.family = "'Inter', sans-serif";
+    Chart.defaults.color = cssVar('--muted');
+    Chart.defaults.font.family = cssVar('--display');
+    Chart.defaults.font.size = 12;
+
+    const chartOptions = () => ({
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+            legend: { display: false },
+            tooltip: {
+                backgroundColor: cssVar('--card-2'),
+                borderColor: cssVar('--line-2'),
+                borderWidth: 1,
+                titleColor: cssVar('--text'),
+                bodyColor: cssVar('--muted'),
+                cornerRadius: 0,
+            }
+        },
+        scales: {
+            y: { beginAtZero: true, grid: { color: cssVar('--line') }, border: { display: false } },
+            x: { grid: { display: false }, border: { color: cssVar('--line-2') }, ticks: { maxTicksLimit: 8, maxRotation: 0, minRotation: 0 } }
+        }
+    });
 
     {% if chart_labels %}
     // Distance Chart
+    const distanceColor = cssVar('--c-distance');
     const ctxDistance = document.getElementById('blockDistanceChart').getContext('2d');
     new Chart(ctxDistance, {
         type: 'bar',
@@ -245,23 +234,17 @@
             datasets: [{
                 label: 'Distance (km)',
                 data: {{ chart_distance|safe }},
-                backgroundColor: 'rgba(59, 130, 246, 0.5)',
-                borderColor: 'rgba(59, 130, 246, 1)',
+                backgroundColor: rgba(distanceColor, 0.5),
+                borderColor: distanceColor,
                 borderWidth: 1,
-                borderRadius: 4
+                borderRadius: 0
             }]
         },
-        options: {
-            responsive: true,
-            plugins: { legend: { display: false } },
-            scales: {
-                y: { beginAtZero: true, grid: { color: 'rgba(255,255,255,0.05)' } },
-                x: { grid: { display: false } }
-            }
-        }
+        options: chartOptions()
     });
 
     // TSS Chart
+    const tssColor = cssVar('--c-tss');
     const ctxTss = document.getElementById('blockTssChart').getContext('2d');
     new Chart(ctxTss, {
         type: 'line',
@@ -270,21 +253,14 @@
             datasets: [{
                 label: 'TSS',
                 data: {{ chart_tss|safe }},
-                backgroundColor: 'rgba(168, 85, 247, 0.1)',
-                borderColor: 'rgba(168, 85, 247, 1)',
+                backgroundColor: rgba(tssColor, 0.1),
+                borderColor: tssColor,
                 borderWidth: 2,
                 tension: 0.4,
                 fill: true
             }]
         },
-        options: {
-            responsive: true,
-            plugins: { legend: { display: false } },
-            scales: {
-                y: { beginAtZero: true, grid: { color: 'rgba(255,255,255,0.05)' } },
-                x: { grid: { display: false } }
-            }
-        }
+        options: chartOptions()
     });
     {% endif %}
 </script>
