@@ -754,6 +754,7 @@ class BlockEditViewTests(TestCase):
 
 from .forms import TrainingBlockSectionForm
 from .models import TrainingBlockSection
+from .views import create_sections_for_block
 
 
 class BlockSectionEditViewTests(TestCase):
@@ -799,16 +800,34 @@ class BlockSectionEditViewTests(TestCase):
 
     def test_section_add(self):
         """POST action=add with valid data creates a new section."""
-        response = self.client.post(self.url, {
+        # The setUp block is fully tiled, so there is no legal room for a 4th section:
+        # build a block with free space at the end instead (validation rejects overlaps).
+        race = ARace.objects.create(
+            name="Add Test Race",
+            date=datetime.date(2026, 4, 26),
+        )
+        block = TrainingBlock.objects.create(
+            a_race=race,
+            name="Add Test Block",
+            start_date=datetime.date(2026, 1, 5),
+            end_date=datetime.date(2026, 4, 26),
+        )
+        TrainingBlockSection.objects.create(
+            training_block=block, name='Base', order=0,
+            start_date=datetime.date(2026, 1, 5),
+            end_date=datetime.date(2026, 1, 31),
+        )
+        url = reverse('block_section_edit', args=[block.pk])
+        response = self.client.post(url, {
             'action': 'add',
             'name': 'Recovery Week',
-            'order': 3,
-            'start_date': datetime.date(2026, 2, 2),
-            'end_date': datetime.date(2026, 2, 8),
+            'order': 1,
+            'start_date': datetime.date(2026, 2, 1),
+            'end_date': datetime.date(2026, 4, 26),
         })
         self.assertEqual(response.status_code, 302)
-        self.assertEqual(TrainingBlockSection.objects.filter(training_block=self.block).count(), 4)
-        new_section = TrainingBlockSection.objects.get(training_block=self.block, order=3)
+        self.assertEqual(TrainingBlockSection.objects.filter(training_block=block).count(), 2)
+        new_section = TrainingBlockSection.objects.get(training_block=block, order=1)
         self.assertEqual(new_section.name, 'Recovery Week')
 
     def test_section_update(self):
@@ -820,7 +839,9 @@ class BlockSectionEditViewTests(TestCase):
             'name': 'Base (Extended)',
             'order': 0,
             'start_date': datetime.date(2026, 1, 5),
-            'end_date': datetime.date(2026, 2, 8),
+            # Same end date: extending it to 8 Feb overlaps Race Specific (starts 2 Feb), which
+            # validation rejects until date chaining lands — see the S3c slice.
+            'end_date': datetime.date(2026, 2, 1),
         })
         section.refresh_from_db()
         self.assertEqual(section.name, 'Base (Extended)')
@@ -1339,3 +1360,192 @@ class BlockDetailBRaceButtonsTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, 'id="brace-modal"')
         self.assertContains(response, 'id="brace-edit-modal"')
+
+
+# -------------------------------------------------------------------
+# Section validation (overlaps / gaps), seed button, nav highlight
+# -------------------------------------------------------------------
+
+class TrainingBlockSectionValidationTests(TestCase):
+    """TrainingBlockSectionForm.clean(): overlap and interior-gap rules."""
+
+    def setUp(self):
+        self.race = ARace.objects.create(name='Wide Race', date=datetime.date(2026, 12, 31))
+        self.block = TrainingBlock.objects.create(
+            a_race=self.race,
+            name='Wide Block',
+            start_date=datetime.date(2026, 1, 1),
+            end_date=datetime.date(2026, 12, 31),
+        )
+
+    def _section(self, name, order, start, end):
+        return TrainingBlockSection.objects.create(
+            training_block=self.block, name=name, order=order,
+            start_date=start, end_date=end,
+        )
+
+    def test_overlapping_section_rejected(self):
+        """A section whose range overlaps an existing one is invalid."""
+        self._section('Base', 0, datetime.date(2026, 1, 1), datetime.date(2026, 2, 28))
+        form = TrainingBlockSectionForm(
+            data={
+                'name': 'Overlapping',
+                'order': 1,
+                'start_date': datetime.date(2026, 2, 15),
+                'end_date': datetime.date(2026, 3, 31),
+            },
+            training_block=self.block,
+        )
+        self.assertFalse(form.is_valid())
+        self.assertIn('overlaps', form.errors['end_date'][0])
+
+    def test_adjacent_sections_allowed(self):
+        """A section starting the day after another ends is valid (touching, not overlapping)."""
+        self._section('Base', 0, datetime.date(2026, 1, 1), datetime.date(2026, 2, 28))
+        form = TrainingBlockSectionForm(
+            data={
+                'name': 'Next',
+                'order': 1,
+                'start_date': datetime.date(2026, 3, 1),
+                'end_date': datetime.date(2026, 3, 31),
+            },
+            training_block=self.block,
+        )
+        self.assertTrue(form.is_valid(), form.errors)
+
+    def test_interior_gap_rejected(self):
+        """Submitting the middle section B with a start 2+ days after A ends is invalid on start_date."""
+        self._section('A', 0, datetime.date(2026, 1, 1), datetime.date(2026, 1, 31))
+        section_b = self._section('B', 1, datetime.date(2026, 2, 1), datetime.date(2026, 2, 28))
+        self._section('C', 2, datetime.date(2026, 3, 1), datetime.date(2026, 3, 31))
+        form = TrainingBlockSectionForm(
+            instance=section_b,
+            data={
+                'name': 'B',
+                'order': 1,
+                'start_date': datetime.date(2026, 2, 2),
+                'end_date': datetime.date(2026, 2, 28),
+            },
+            training_block=self.block,
+        )
+        self.assertFalse(form.is_valid())
+        self.assertIn('start_date', form.errors)
+        self.assertIn('Gap', form.errors['start_date'][0])
+
+    def test_edge_gap_allowed(self):
+        """Block 1-28 Nov: first section starting 2 Nov and last ending 28 Nov are valid (open edges)."""
+        nov_race = ARace.objects.create(name='November Race', date=datetime.date(2026, 11, 28))
+        nov_block = TrainingBlock.objects.create(
+            a_race=nov_race,
+            name='November Block',
+            start_date=datetime.date(2026, 11, 1),
+            end_date=datetime.date(2026, 11, 28),
+        )
+        TrainingBlockSection.objects.create(
+            training_block=nov_block, name='Middle', order=1,
+            start_date=datetime.date(2026, 11, 10), end_date=datetime.date(2026, 11, 18),
+        )
+        TrainingBlockSection.objects.create(
+            training_block=nov_block, name='Last', order=2,
+            start_date=datetime.date(2026, 11, 19), end_date=datetime.date(2026, 11, 28),
+        )
+        form = TrainingBlockSectionForm(
+            data={
+                'name': 'First',
+                'order': 0,
+                'start_date': datetime.date(2026, 11, 2),
+                'end_date': datetime.date(2026, 11, 9),
+            },
+            training_block=nov_block,
+        )
+        self.assertTrue(form.is_valid(), form.errors)
+
+
+class BlockSectionSeedAndNavTests(TestCase):
+    """Empty-state seed button and nav active highlight on the sections page."""
+
+    def setUp(self):
+        self.race = ARace.objects.create(name='Seed Race', date=datetime.date(2026, 4, 26))
+        self.block = TrainingBlock.objects.create(
+            a_race=self.race,
+            name='Seed Block',
+            start_date=datetime.date(2026, 1, 5),
+            end_date=datetime.date(2026, 4, 26),
+        )
+
+    def test_empty_block_shows_seed_button(self):
+        """Empty block shows 'Create default sections'; POSTing it creates three sections."""
+        url = reverse('block_section_edit', args=[self.block.pk])
+        response = self.client.get(url)
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'Create default sections')
+
+        self.client.post(reverse('block_section_reset_confirm', args=[self.block.pk]))
+        self.assertEqual(TrainingBlockSection.objects.filter(training_block=self.block).count(), 3)
+
+    def test_sections_page_highlights_nav(self):
+        """Sections page marks the 'Training Blocks' nav link as active."""
+        response = self.client.get(reverse('block_section_edit', args=[self.block.pk]))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'class="active">Training Blocks</a>')
+
+
+class CreateSectionsForBlockTests(TestCase):
+    """create_sections_for_block must always produce sane, contiguous, in-block sections."""
+
+    def _make_block(self, name, start, end, race_offset=0):
+        race = ARace.objects.create(
+            name=f"{name} Race",
+            date=end,
+        )
+        return TrainingBlock.objects.create(
+            a_race=race, name=name, start_date=start, end_date=end,
+        )
+
+    def _assert_sane(self, block):
+        sections = list(block.sections.all().order_by('order'))
+        self.assertTrue(sections)
+        self.assertEqual(sections[0].start_date, block.start_date)
+        self.assertEqual(sections[-1].end_date, block.end_date)
+        for s in sections:
+            self.assertLessEqual(s.start_date, s.end_date, f"{s.name} is inverted")
+            self.assertGreaterEqual(s.start_date, block.start_date)
+            self.assertLessEqual(s.end_date, block.end_date)
+        for prev, nxt in zip(sections, sections[1:]):
+            self.assertEqual(
+                nxt.start_date, prev.end_date + datetime.timedelta(days=1),
+                f"gap or overlap between {prev.name} and {nxt.name}",
+            )
+
+    def test_short_block_is_scaled_not_inverted(self):
+        # 4 weeks — this is the case that used to produce a Base covering the whole
+        # block and a Race Specific ending before it started.
+        block = self._make_block(
+            "Short Block", datetime.date(2026, 7, 20), datetime.date(2026, 8, 16)
+        )
+        create_sections_for_block(block)
+        self._assert_sane(block)
+        self.assertEqual(block.sections.count(), 3)
+
+    def test_long_block_keeps_standard_proportions(self):
+        block = self._make_block(
+            "Long Block", datetime.date(2026, 1, 5), datetime.date(2026, 4, 26)
+        )
+        create_sections_for_block(block)
+        self._assert_sane(block)
+        sections = list(block.sections.all().order_by('order'))
+        self.assertEqual(
+            sections[0].end_date,
+            block.start_date + datetime.timedelta(weeks=4) - datetime.timedelta(days=1),
+        )
+        self.assertEqual(
+            sections[-1].start_date,
+            block.end_date - datetime.timedelta(weeks=2),
+        )
+
+    def test_single_day_block_gets_one_section(self):
+        day = datetime.date(2026, 5, 1)
+        block = self._make_block("One Day", day, day)
+        create_sections_for_block(block)
+        self._assert_sane(block)
+        self.assertEqual(block.sections.count(), 1)

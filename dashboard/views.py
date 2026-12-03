@@ -30,29 +30,67 @@ def create_sections_for_block(training_block):
         1 — Race Specific: weeks between Base and Taper
         2 — Taper        : final _TAPER_WEEKS weeks of the block (race day)
 
+    On a block too short to hold 4 base weeks + 2 taper weeks, the proportions are
+    scaled down so the sections still tile the block: previously a 4-week block got a
+    Base covering the whole block plus a Race Specific whose end preceded its start.
+    Sections are always contiguous, in order, and inside the block.
+
     The function is idempotent: if sections already exist it is a no-op.
     """
     if training_block.sections.exists():
         return
 
+    start = training_block.start_date
     race_date = training_block.end_date
+    total_days = (race_date - start).days + 1
 
-    # Taper: final 2 weeks ending on race day
-    taper_start = race_date - timedelta(weeks=_TAPER_WEEKS)
+    if total_days <= 1:
+        # A single-day block cannot be split three ways.
+        TrainingBlockSection.objects.create(
+            training_block=training_block,
+            name='Base',
+            order=0,
+            start_date=start,
+            end_date=race_date,
+        )
+        return
 
-    # Base: first 4 weeks of the block (anchored to block start)
-    base_start = training_block.start_date
-    base_end = base_start + timedelta(weeks=_BASE_WEEKS) - timedelta(days=1)
+    if total_days >= _BASE_WEEKS * 7 + _TAPER_WEEKS * 7 + 1:
+        # Historical shape: Base = 4 weeks from block start, Taper starts exactly
+        # _TAPER_WEEKS weeks before race day (15 days including race day, as it always has).
+        base_days, taper_days = _BASE_WEEKS * 7, _TAPER_WEEKS * 7 + 1
+    else:
+        # Scale down, keeping every section at least one day long.
+        taper_days = max(1, min(_TAPER_WEEKS * 7 + 1, total_days // 4))
+        base_days = max(1, min(_BASE_WEEKS * 7, (total_days - taper_days) // 2))
 
-    # Race Specific: fills the gap between Base and Taper
-    race_specific_start = base_end + timedelta(days=1)
-    race_specific_end = taper_start - timedelta(days=1)
+    base_end = start + timedelta(days=base_days - 1)
+    taper_start = race_date - timedelta(days=taper_days - 1)
+    race_specific_days = (taper_start - base_end).days - 1
+
+    if race_specific_days < 1:
+        # No room for a middle section: Base runs up to the taper.
+        TrainingBlockSection.objects.create(
+            training_block=training_block,
+            name='Base',
+            order=0,
+            start_date=start,
+            end_date=taper_start - timedelta(days=1),
+        )
+        TrainingBlockSection.objects.create(
+            training_block=training_block,
+            name='Taper',
+            order=1,
+            start_date=taper_start,
+            end_date=race_date,
+        )
+        return
 
     TrainingBlockSection.objects.create(
         training_block=training_block,
         name='Base',
         order=0,
-        start_date=base_start,
+        start_date=start,
         end_date=base_end,
     )
     TrainingBlockSection.objects.create(
@@ -60,7 +98,7 @@ def create_sections_for_block(training_block):
         name='Race Specific',
         order=1,
         start_date=base_end + timedelta(days=1),
-        end_date=race_specific_end,
+        end_date=taper_start - timedelta(days=1),
     )
     TrainingBlockSection.objects.create(
         training_block=training_block,

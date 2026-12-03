@@ -159,6 +159,39 @@ class TrainingBlockSectionForm(forms.ModelForm):
                 if qs.exists():
                     self.add_error('order', 'A section with this order already exists in this block.')
 
+            if start and end and 'start_date' not in self.errors and 'end_date' not in self.errors:
+                others_qs = TrainingBlockSection.objects.filter(training_block=self.training_block)
+                if self.instance and self.instance.pk:
+                    others_qs = others_qs.exclude(pk=self.instance.pk)
+                others = sorted(others_qs, key=lambda o: o.start_date)
+
+                # Rule A: no overlaps (touching ranges are allowed)
+                overlap = next(
+                    (o for o in others if o.start_date <= end and o.end_date >= start),
+                    None,
+                )
+                if overlap:
+                    self.add_error(
+                        'end_date',
+                        f"This section overlaps '{overlap.name}' "
+                        f"({overlap.start_date:%d %b %Y} - {overlap.end_date:%d %b %Y}).",
+                    )
+                else:
+                    # Rule B: no gaps between adjacent sections; the block's own edges stay open,
+                    # because a block can begin mid-week while sections are Monday-anchored.
+                    prev = next((o for o in reversed(others) if o.end_date < start), None)
+                    nxt = next((o for o in others if o.start_date > end), None)
+                    if prev and (start - prev.end_date).days > 1:
+                        self.add_error(
+                            'start_date',
+                            f"Gap between '{prev.name}' (ends {prev.end_date:%d %b %Y}) and this section.",
+                        )
+                    if nxt and (nxt.start_date - end).days > 1:
+                        self.add_error(
+                            'end_date',
+                            f"Gap between this section and '{nxt.name}' (starts {nxt.start_date:%d %b %Y}).",
+                        )
+
         return cleaned_data
 
 
