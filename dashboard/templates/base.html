@@ -327,6 +327,57 @@
         .blk-empty { padding: var(--s-7) var(--s-5); text-align: center; }
         .blk-empty .panel-title { margin-bottom: var(--s-2); }
         .blk-empty-copy { color: var(--muted); margin: 0 0 var(--s-5); }
+
+        /* ---------- compare + create (D3) ---------- */
+        .sel-card { padding: var(--s-5); }
+        .sel-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: var(--s-6); }
+        .sel-col { min-width: 0; }
+        .sel-key { display: flex; align-items: center; gap: var(--s-2); margin: 0 0 var(--s-3); }
+        .sel-key::before { content: ""; display: inline-block; width: 16px; height: 2px; background: var(--key); }
+        .sel-name { font-size: 24px; margin: 0 0 var(--s-2); }
+        .sel-sections { margin-top: var(--s-1); line-height: 1.5; }
+
+        .seg-row { display: flex; align-items: center; justify-content: space-between; gap: var(--s-4); }
+        .seg { display: inline-flex; }
+        .seg-btn {
+            font-family: var(--display); font-weight: 700; font-size: 12px;
+            letter-spacing: .14em; text-transform: uppercase;
+            background: var(--card); color: var(--muted);
+            border: 1px solid var(--line); border-bottom: 2px solid transparent; border-radius: 0;
+            padding: 8px 16px 6px; margin: 0; cursor: pointer;
+        }
+        .seg-btn + .seg-btn { margin-left: -1px; }
+        .seg-btn:hover { color: var(--text); }
+        .seg-btn.is-active { background: var(--card-2); color: var(--text); border-bottom-color: var(--accent); }
+
+        .input, .textarea, .select {
+            background-color: var(--card);
+            border: 1px solid var(--line-2);
+            color: var(--text);
+            font-size: 13.5px;
+            padding: 8px 10px;
+        }
+        .select { padding-right: 40px; }
+        .input:focus, .textarea:focus, .select:focus {
+            border-color: var(--accent);
+            outline: none;
+            box-shadow: none;
+        }
+        .input::placeholder, .textarea::placeholder { color: var(--faint); opacity: 1; }
+        .label-text {
+            font-family: var(--display); font-weight: 600;
+            font-size: var(--t-label); letter-spacing: .14em; text-transform: uppercase;
+            color: var(--muted);
+        }
+        .field-error { margin: var(--s-1) 0 0; font-size: 12.5px; color: var(--accent); }
+        .field-help { margin: var(--s-1) 0 0; font-size: 12px; color: var(--faint); }
+
+        .form-panel { padding: var(--s-5); }
+        .form-panel .panel-head { margin-bottom: var(--s-4); }
+
+        @media (max-width: 720px) {
+            .sel-grid { grid-template-columns: 1fr; }
+        }
     </style>
 </head>
 <body>
