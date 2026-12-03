@@ -342,8 +342,6 @@ def block_compare(request):
     # Query data for both blocks
     block_a_data = []
     block_b_data = []
-    block_a_sections = []
-    block_b_sections = []
     
     if current_block and compare_block:
         # Block A (current block) - query all activities
@@ -373,15 +371,6 @@ def block_compare(request):
                 'tss': round(data['tss'], 0),
             })
         
-        # Block A sections
-        sections_a = current_block.sections.all().order_by('order')
-        for section in sections_a:
-            block_a_sections.append({
-                'name': section.name,
-                'start_week': get_weeks_out(current_block, section.start_date),
-                'end_week': get_weeks_out(current_block, section.end_date),
-            })
-        
         # Block B (comparison block) - query all activities
         activities_b = RunActivity.objects.filter(
             training_block=compare_block
@@ -409,23 +398,13 @@ def block_compare(request):
                 'tss': round(data['tss'], 0),
             })
         
-        # Block B sections
-        sections_b = compare_block.sections.all().order_by('order')
-        for section in sections_b:
-            block_b_sections.append({
-                'name': section.name,
-                'start_week': get_weeks_out(compare_block, section.start_date),
-                'end_week': get_weeks_out(compare_block, section.end_date),
-            })
-    
+
     context = {
         'all_blocks': all_blocks,
         'current_block': current_block,
         'compare_block': compare_block,
         'block_a_data': json.dumps(block_a_data),
         'block_b_data': json.dumps(block_b_data),
-        'block_a_sections': json.dumps(block_a_sections),
-        'block_b_sections': json.dumps(block_b_sections),
         'block_a_name': current_block.name if current_block else 'Current Block',
         'block_b_name': compare_block.name if compare_block else 'Compare Block',
     }

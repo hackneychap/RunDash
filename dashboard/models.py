@@ -46,6 +46,19 @@ class TrainingBlockSection(models.Model):
     def __str__(self):
         return f"{self.training_block.name} — {self.name}"
 
+    @property
+    def weeks(self):
+        """Length of the section in whole weeks, inclusive of both end dates.
+
+        Templates cannot subtract dates, so the mockup's "4 weeks" column needs
+        this computed here. Counts inclusively and rounds up, so Mon 01 → Sun 07
+        is 1 week, and Mon 01 → Mon 08 is 2.
+        """
+        if not self.start_date or not self.end_date:
+            return 0
+        days = (self.end_date - self.start_date).days + 1
+        return max(0, -(-days // 7))
+
 
 class BRace(models.Model):
     """B Race — a secondary event within a training block."""

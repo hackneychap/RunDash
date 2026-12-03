@@ -63,6 +63,7 @@
                 <span class="sec-num">{{ forloop.counter|stringformat:"02d" }}</span>
                 <span class="sec-name">{{ section.name }}</span>
                 <span class="sec-range">{{ section.start_date|date:"d M" }} &ndash; {{ section.end_date|date:"d M" }}</span>
+                <span class="sec-len">{{ section.weeks }} wk</span>
             </div>
         {% empty %}
             <div class="sec-row sec-empty">No sections defined</div>
