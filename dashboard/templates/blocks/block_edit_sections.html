@@ -43,7 +43,7 @@
                 </thead>
                 <tbody>
                     {% for section in sections %}
-                    <tr>
+                    <tr id="section-row-{{ section.id }}">
                         <td class="font-mono text-sm">{{ section.order }}</td>
                         <td>
                             <span class="badge badge-lg
@@ -57,9 +57,9 @@
                         <td>{{ section.start_date|date:"M d, Y" }}</td>
                         <td>{{ section.end_date|date:"M d, Y" }}</td>
                         <td class="text-right">
-                            <!-- Edit button — opens inline edit form for this row -->
+                            <!-- Edit button — swaps this row for the inline edit form -->
                             <button class="btn btn-xs btn-ghost" hx-get="{% url 'block_section_edit' training_block.id %}?edit={{ section.id }}"
-                                    hx-target="#edit-row-{{ section.id }}" hx-swap="innerHTML">
+                                    hx-target="#section-row-{{ section.id }}" hx-swap="outerHTML">
                                 Edit
                             </button>
                             <form method="POST" action="{% url 'block_section_edit' training_block.id %}" class="inline">
@@ -72,10 +72,6 @@
                                 </button>
                             </form>
                         </td>
-                    </tr>
-                    <!-- Inline edit row (populated by HTMX) -->
-                    <tr id="edit-row-{{ section.id }}" class="hidden">
-                        <td colspan="5"></td>
                     </tr>
                     {% endfor %}
                 </tbody>

@@ -1,0 +1,30 @@
+<tr id="section-row-{{ section.id }}">
+    <td class="font-mono text-sm">{{ section.order }}</td>
+    <td>
+        <span class="badge badge-lg
+            {% if section.name == 'Base' %}badge-info
+            {% elif section.name == 'Race Specific' %}badge-warning
+            {% elif section.name == 'Taper' %}badge-success
+            {% else %}badge-primary{% endif %}">
+            {{ section.name }}
+        </span>
+    </td>
+    <td>{{ section.start_date|date:"M d, Y" }}</td>
+    <td>{{ section.end_date|date:"M d, Y" }}</td>
+    <td class="text-right">
+        <!-- Edit button — swaps this whole row for the inline edit form -->
+        <button class="btn btn-xs btn-ghost" hx-get="{% url 'block_section_edit' training_block.id %}?edit={{ section.id }}"
+                hx-target="#section-row-{{ section.id }}" hx-swap="outerHTML">
+            Edit
+        </button>
+        <form method="POST" action="{% url 'block_section_edit' training_block.id %}" class="inline">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="delete">
+            <input type="hidden" name="section_id" value="{{ section.id }}">
+            <button type="submit" class="btn btn-xs btn-error btn-outline"
+                    onclick="return confirm('Delete section &quot;{{ section.name }}&quot;?')">
+                Delete
+            </button>
+        </form>
+    </td>
+</tr>

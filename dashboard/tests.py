@@ -879,6 +879,41 @@ class BlockSectionEditViewTests(TestCase):
         self.assertFalse(form.is_valid())
         self.assertIn('order', form.errors)
 
+    def test_edit_partial_returns_form_row(self):
+        """GET ?edit=<pk> returns the inline edit row for that section (no full page)."""
+        section = TrainingBlockSection.objects.get(training_block=self.block, order=0)
+        response = self.client.get(self.url, {'edit': section.pk})
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'section-row-')
+        self.assertNotContains(response, '<html')
+        self.assertContains(response, f'value="{section.name}"')
+
+    def test_edit_partial_scoped_to_block(self):
+        """GET ?edit=<pk> for a section belonging to another block → 404."""
+        other_race = ARace.objects.create(name='Other Race', date=datetime.date(2026, 9, 1))
+        other_block = TrainingBlock.objects.create(
+            a_race=other_race,
+            name='Other Block',
+            start_date=datetime.date(2026, 6, 1),
+            end_date=datetime.date(2026, 9, 1),
+        )
+        other_section = TrainingBlockSection.objects.create(
+            training_block=other_block, name='Other Section', order=0,
+            start_date=datetime.date(2026, 6, 1),
+            end_date=datetime.date(2026, 7, 1),
+        )
+        response = self.client.get(self.url, {'edit': other_section.pk})
+        self.assertEqual(response.status_code, 404)
+
+    def test_view_partial_returns_display_row(self):
+        """GET ?view=<pk> returns the display row for that section (no full page, no form)."""
+        section = TrainingBlockSection.objects.get(training_block=self.block, order=0)
+        response = self.client.get(self.url, {'view': section.pk})
+        self.assertEqual(response.status_code, 200)
+        self.assertNotContains(response, '<html')
+        self.assertContains(response, section.name)
+        self.assertNotContains(response, 'value="update"')
+
 
     def test_end_date_before_start_date_raises_validation_error(self):
         """end_date < start_date → raises ValidationError."""

@@ -1,0 +1,34 @@
+<tr id="section-row-{{ section.id }}" class="bg-base-200">
+    <td>
+        {{ form.order }}
+        {{ form.order.errors }}
+    </td>
+    <td>
+        {{ form.name }}
+        {{ form.name.errors }}
+    </td>
+    <td>
+        {{ form.start_date }}
+        {{ form.start_date.errors }}
+    </td>
+    <td>
+        {{ form.end_date }}
+        {{ form.end_date.errors }}
+    </td>
+    <td class="text-right">
+        <form hx-post="{% url 'block_section_edit' training_block.id %}"
+              hx-target="#section-row-{{ section.id }}" hx-swap="outerHTML"
+              hx-include="#section-row-{{ section.id }} input"
+              class="inline">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="update">
+            <input type="hidden" name="section_id" value="{{ section.id }}">
+            <button type="submit" class="btn btn-xs btn-primary">Save</button>
+            <button type="button" class="btn btn-xs btn-ghost"
+                    hx-get="{% url 'block_section_edit' training_block.id %}?view={{ section.id }}"
+                    hx-target="#section-row-{{ section.id }}" hx-swap="outerHTML">
+                Cancel
+            </button>
+        </form>
+    </td>
+</tr>

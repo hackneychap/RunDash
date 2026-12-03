@@ -512,6 +512,29 @@ def block_section_edit(request, pk):
     section_form = None
     form_error = None
 
+    if request.method == 'GET' and ('edit' in request.GET or 'view' in request.GET):
+        if 'edit' in request.GET:
+            section = get_object_or_404(
+                TrainingBlockSection,
+                pk=request.GET['edit'],
+                training_block=training_block,
+            )
+            form = TrainingBlockSectionForm(instance=section, training_block=training_block)
+            return render(request, 'blocks/_section_edit_row.html', {
+                'section': section,
+                'form': form,
+                'training_block': training_block,
+            })
+        section = get_object_or_404(
+            TrainingBlockSection,
+            pk=request.GET['view'],
+            training_block=training_block,
+        )
+        return render(request, 'blocks/_section_display_row.html', {
+            'section': section,
+            'training_block': training_block,
+        })
+
     if request.method == 'POST':
         action = request.POST.get('action', '')
 
