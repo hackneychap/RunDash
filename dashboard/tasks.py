@@ -64,7 +64,9 @@ def _setup_config(garmin_user, garmin_pass):
             "rhr_start_date": two_years_ago,
             "hrv_start_date": two_years_ago,
             "monitoring_start_date": two_years_ago,
-            "download_latest_activities": 25,
+            # Window of most-recent Garmin activities to pull per sync. Count, not a date range:
+            # anything older than the window is never fetched unless the count is raised.
+            "download_latest_activities": int(os.environ.get("GARMIN_LATEST_ACTIVITY_COUNT", 25)),
             "download_all_activities": 1500  # Allows enough for 2 years of daily runs
         },
         "directories": {
