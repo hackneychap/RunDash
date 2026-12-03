@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-theme="dark">
+<html lang="en" data-theme="rd-c">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -15,13 +15,13 @@
     <!-- Chart.js -->
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 
-    <!-- Custom Tailwind Configuration for premium look -->
+    <!-- Custom Tailwind Configuration -->
     <script>
         tailwind.config = {
             theme: {
                 extend: {
                     fontFamily: {
-                        sans: ['Inter', 'sans-serif'],
+                        sans: ['"Archivo Narrow"', '"Arial Narrow"', '-apple-system', 'BlinkMacSystemFont', '"Segoe UI"', 'Roboto', 'Helvetica', 'Arial', 'sans-serif'],
                     },
                     colors: {
                         garmin: '#007cc3',
@@ -30,32 +30,228 @@
             }
         }
     </script>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-    
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Archivo+Narrow:wght@400;600;700&display=swap" rel="stylesheet">
+
     <style>
-        body { font-family: 'Inter', sans-serif; }
+        /* ============================================================
+           RunDash — "Race bib" (direction C)
+           Deep green-black, one vermilion accent for identity and
+           current state, squared cards with a printed spine.
+           ============================================================ */
+
+        :root,
+        [data-theme="rd-c"] {
+            --ink:        #0C1210;
+            --card:       #101816;
+            --card-2:     #14201C;
+            --line:       #1E2A26;
+            --line-2:     #27352F;
+
+            --text:       #EEF2EC;
+            --muted:      #93A399;
+            --faint:      #616F68;
+            --accent:     #FF5A36;
+
+            --c-distance:  #4C9BFF;
+            --c-duration:  #2FD47F;
+            --c-tss:       #B06CFF;
+            --c-elevation: #FFB000;
+
+            --t-page:    42px;
+            --t-section: 24px;
+            --t-num:     36px;
+            --t-body:    15px;
+            --t-label:   12px;
+            --t-table:   14px;
+
+            --s-1: 4px; --s-2: 8px; --s-3: 12px; --s-4: 16px; --s-5: 24px; --s-6: 32px; --s-7: 48px; --s-8: 64px;
+
+            --display: "Archivo Narrow", "Arial Narrow", "Helvetica Neue", Arial, sans-serif;
+            --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+
+            --p:  13 100% 60%;
+            --pc: 160 25% 5%;
+            --b1: 160 20% 5%;
+            --b2: 160 18% 8%;
+            --b3: 160 16% 11%;
+            --bc: 140 12% 94%;
+            --n:  160 18% 8%;
+            --nc: 140 12% 94%;
+            --rounded-box: 0px;
+            --rounded-btn: 0px;
+            --rounded-badge: 0px;
+        }
+
+        *, *::before, *::after { box-sizing: border-box; }
+
+        html, body { background: var(--ink); }
+
+        body {
+            margin: 0;
+            min-height: 100vh;
+            color: var(--text);
+            font-family: var(--sans);
+            font-size: var(--t-body);
+            line-height: 1.6;
+            font-variant-numeric: tabular-nums;
+            -webkit-font-smoothing: antialiased;
+        }
+
+        /* ---------- display + label registers ---------- */
+        .disp {
+            font-family: var(--display);
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: -.005em;
+            line-height: .95;
+        }
+        .lbl {
+            font-family: var(--display); font-weight: 600;
+            font-size: var(--t-label); letter-spacing: .14em; text-transform: uppercase;
+            color: var(--muted); margin: 0;
+        }
+
+        /* ---------- card: squared, printed spine ---------- */
+        .card-c {
+            position: relative;
+            background: var(--card);
+            border: 1px solid var(--line);
+            border-left: 2px solid var(--spine, var(--line-2));
+            border-radius: 0;
+            overflow: hidden;
+        }
+
+        /* ---------- app chrome ---------- */
+        .app-nav {
+            position: sticky; top: 0; z-index: 50;
+            background: var(--card);
+            border-bottom: 1px solid var(--line);
+        }
+        .app-nav-inner {
+            display: flex; align-items: center; justify-content: space-between; gap: var(--s-5);
+            padding: var(--s-3) var(--s-4);
+        }
+        .brand-block { display: flex; flex-direction: column; gap: 2px; }
+        .brand-name {
+            font-family: var(--display); font-weight: 700; font-size: 19px;
+            letter-spacing: .04em; text-transform: uppercase;
+            color: var(--text); text-decoration: none; line-height: 1.1;
+        }
+        .brand-kicker { color: var(--accent); }
+
+        .nav-links { display: flex; gap: var(--s-5); list-style: none; margin: 0; padding: 0; }
+        .nav-links a {
+            text-decoration: none; color: var(--muted);
+            font-family: var(--display); font-weight: 600; font-size: 12px;
+            letter-spacing: .14em; text-transform: uppercase; padding: 3px 0;
+            border-bottom: 2px solid transparent;
+        }
+        .nav-links a:hover { color: var(--text); }
+        .nav-links a.active { color: var(--accent); border-bottom-color: var(--accent); }
+
+        .btn-c {
+            font-family: var(--display); font-weight: 700; font-size: 12px;
+            letter-spacing: .14em; text-transform: uppercase;
+            background: var(--accent); color: #0C1210; border: 0; border-radius: 0;
+            padding: 8px 14px; cursor: pointer;
+        }
+        .btn-c:hover { background: #FF7455; }
+
+        /* ---------- page head ---------- */
+        .page-head {
+            display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between;
+            gap: var(--s-5); padding: var(--s-5) 0 0;
+        }
+        .page-title { font-size: var(--t-page); margin: 0 0 var(--s-1); }
+        .page-sub { margin: 0; font-size: 12.5px; color: var(--faint); letter-spacing: .02em; }
+
+        /* ---------- metric cards ---------- */
+        .stat-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--s-3); }
+        .metric { padding: var(--s-3) var(--s-4) var(--s-4); }
+        .metric .lbl { margin-bottom: var(--s-3); }
+        .metric-role { display: block; height: 3px; width: 22px; background: var(--role); margin-bottom: var(--s-2); }
+        .metric-num { font-family: var(--display); font-weight: 700; font-size: var(--t-num); line-height: .9; margin: 0 0 var(--s-2); letter-spacing: -.01em; }
+        .metric-num .u { font-size: 13px; font-weight: 600; letter-spacing: .08em; color: var(--muted); margin-left: 3px; text-transform: uppercase; }
+        .metric-foot { margin: 0; font-size: 13px; color: var(--faint); }
+        .delta { font-family: var(--display); font-weight: 700; font-size: 13px; letter-spacing: .04em; }
+        .delta.down { color: var(--accent); }
+        .delta.up { color: var(--c-duration); }
+
+        /* ---------- panels ---------- */
+        .panel { margin-top: var(--s-5); }
+        .panel-head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--s-4); margin-bottom: var(--s-3); }
+        .panel-title { font-size: var(--t-section); margin: 0; }
+        .panel-note { font-family: var(--display); font-weight: 600; font-size: 11.5px; letter-spacing: .14em; text-transform: uppercase; color: var(--faint); }
+        .chart-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: var(--s-3); }
+        .chart-card { padding: var(--s-4) var(--s-4) var(--s-3); }
+        .chart-card .panel-head { margin-bottom: 0; }
+        .chart-frame { position: relative; height: 200px; padding: var(--s-3) 0 0; }
+
+        /* ---------- table ---------- */
+        .tbl { width: 100%; border-collapse: collapse; font-size: var(--t-table); }
+        .tbl thead th {
+            font-family: var(--display); font-weight: 600; font-size: 11.5px;
+            letter-spacing: .14em; text-transform: uppercase; color: var(--muted);
+            text-align: left; padding: 0 var(--s-3) var(--s-2) var(--s-3);
+            border-bottom: 2px solid var(--line-2); white-space: nowrap;
+        }
+        .tbl thead th:first-child { padding-left: var(--s-4); }
+        .tbl thead th.num, .tbl td.num { text-align: right; }
+        .tbl tbody td {
+            padding: var(--s-3) var(--s-3) var(--s-3) var(--s-3);
+            border-bottom: 1px solid var(--line); vertical-align: middle; white-space: nowrap;
+        }
+        .tbl tbody td:first-child { padding-left: var(--s-4); }
+        .tbl tbody tr:nth-child(even) td { background: rgba(255,255,255,.014); }
+        .tbl .u { color: var(--faint); font-size: 12px; margin-left: 2px; }
+        .tbl .sub { display: block; font-size: 12px; color: var(--faint); letter-spacing: .04em; margin-top: 3px; }
+        .tbl .type { font-weight: 600; }
+        .tbl tfoot td {
+            padding: var(--s-3); border-top: 2px solid var(--line-2);
+            font-family: var(--display); font-size: 13px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted);
+        }
+        .tbl tfoot td:first-child { padding-left: var(--s-4); }
+        .tbl tfoot td.num { text-align: right; color: var(--text); letter-spacing: 0; font-size: 13.5px; }
+
+        /* current row: printed spine */
+        .tbl tbody tr.is-current td { background: rgba(255,90,54,.07) !important; }
+        .tbl tbody tr.is-current td:first-child { box-shadow: inset 3px 0 0 var(--accent); }
+        .tbl tbody tr.is-current .wk-name { color: var(--accent); }
+        .week-tag {
+            display: inline-block; font-family: var(--display); font-weight: 700;
+            font-size: 12px; letter-spacing: .12em; text-transform: uppercase;
+            background: var(--accent); color: #0C1210; padding: 1px 5px 2px; margin-left: 8px;
+            vertical-align: 1px;
+        }
+
+        .state {
+            font-family: var(--display); font-weight: 700; font-size: 12px; letter-spacing: .16em;
+            text-transform: uppercase; color: var(--accent); border: 1px solid var(--accent);
+            padding: 2px 7px 3px;
+        }
+
+        @media (max-width: 1024px) {
+            .stat-grid { grid-template-columns: repeat(2, 1fr); }
+            .chart-grid { grid-template-columns: 1fr; }
+        }
     </style>
 </head>
-<body class="bg-base-300 min-h-screen text-base-content antialiased">
-    <nav class="navbar bg-base-100 shadow-xl mb-8 sticky top-0 z-50">
-        <div class="container mx-auto">
-            <div class="flex-1">
-                <a href="{% url 'dashboard' %}" class="btn btn-ghost normal-case text-2xl font-bold bg-gradient-to-r from-blue-500 to-teal-400 text-transparent bg-clip-text">
-                    <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6 text-blue-500 inline-block mr-1 -mt-1" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z" />
-                    </svg>
-                    RunDash
-                </a>
+<body>
+    <nav class="app-nav">
+        <div class="container mx-auto app-nav-inner">
+            <div class="brand-block">
+                <a href="{% url 'dashboard' %}" class="brand-name">RunDash</a>
+                <span class="lbl brand-kicker">Training log</span>
             </div>
-            <div class="flex-none">
-                <ul class="menu menu-horizontal px-1 gap-1">
-                    <li><a href="{% url 'dashboard' %}" class="{% if request.resolver_match.url_name == 'dashboard' %}active{% endif %}">Dashboard</a></li>
-                    {% with url_name=request.resolver_match.url_name|default:'' %}
-                    <li><a href="{% url 'blocks_list' %}" class="{% if url_name == 'blocks_list' or url_name == 'block_detail' or url_name == 'block_create' or url_name == 'block_edit' or url_name == 'block_section_edit' or url_name == 'block_section_reset_confirm' or url_name == 'block_detail_edit' %}active{% endif %}">Training Blocks</a></li>
-                    {% endwith %}
-                    <li><a href="{% url 'block_compare' %}" class="{% if request.resolver_match.url_name == 'block_compare' %}active{% endif %}">Compare</a></li>
-                </ul>
-            </div>
+            <ul class="nav-links">
+                <li><a href="{% url 'dashboard' %}" class="{% if request.resolver_match.url_name == 'dashboard' %}active{% endif %}">Dashboard</a></li>
+                {% with url_name=request.resolver_match.url_name|default:'' %}
+                <li><a href="{% url 'blocks_list' %}" class="{% if url_name == 'blocks_list' or url_name == 'block_detail' or url_name == 'block_create' or url_name == 'block_edit' or url_name == 'block_section_edit' or url_name == 'block_section_reset_confirm' or url_name == 'block_detail_edit' %}active{% endif %}">Training Blocks</a></li>
+                {% endwith %}
+                <li><a href="{% url 'block_compare' %}" class="{% if request.resolver_match.url_name == 'block_compare' %}active{% endif %}">Compare</a></li>
+            </ul>
         </div>
     </nav>
     <main class="container mx-auto px-4 pb-12">

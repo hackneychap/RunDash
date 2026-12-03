@@ -1,14 +1,14 @@
 {% extends 'base.html' %}
 {% block content %}
-<div class="flex flex-col md:flex-row justify-between items-start md:items-center mb-8 gap-4">
+<div class="page-head">
     <div>
-        <h1 class="text-4xl font-extrabold tracking-tight">Your Running Metrics</h1>
-        <p class="text-base-content/70 mt-2">Past 2 years overview</p>
+        <h1 class="page-title disp">Your Running Metrics</h1>
+        <p class="page-sub">Past 2 years overview</p>
     </div>
     
     <!-- Sync Button triggers background task via HTMX -->
     <div id="sync-container">
-        <button hx-get="{% url 'trigger_sync' %}" hx-swap="outerHTML" hx-target="#sync-container" class="btn btn-primary shadow-lg shadow-primary/30 transition-transform hover:scale-105">
+        <button hx-get="{% url 'trigger_sync' %}" hx-swap="outerHTML" hx-target="#sync-container" class="btn-c inline-flex items-center">
             <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 mr-2" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
             </svg>
@@ -18,160 +18,176 @@
 </div>
 
 <!-- This Week vs Last Week -->
-<h2 class="text-lg font-semibold text-base-content/80 mb-6">This Week vs Last Week</h2>
-<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-10">
-    <!-- Distance — blue (matches Total Distance) -->
-    <div class="card bg-base-100 shadow-lg border-l-4 border-l-blue-500 p-4">
-        <div class="text-xs font-semibold uppercase tracking-wider text-blue-500 mb-1">Distance</div>
-        <div class="flex items-baseline gap-2 mb-1">
-            <span class="text-2xl font-bold">{{ tw_dist }}<span class="text-sm font-normal ml-1">km</span></span>
+<section class="panel">
+    <div class="panel-head"><h2 class="panel-title disp">This Week vs Last Week</h2></div>
+    <div class="stat-grid">
+        <!-- Distance — blue (matches Total Distance) -->
+        <div class="card-c metric" style="--spine:var(--c-distance)">
+            <span class="metric-role" style="--role:var(--c-distance)"></span>
+            <p class="lbl">Distance</p>
+            <p class="metric-num">{{ tw_dist }}<span class="u">km</span></p>
+            <p class="metric-foot">
+                Last week: {{ lw_dist }} km &middot;
+                {% if pct_dist is not None %}
+                    <span class="delta {% if pct_dist > 0 %}up{% elif pct_dist < 0 %}down{% endif %}">{% if pct_dist > 0 %}+{% endif %}{{ pct_dist }}%</span>
+                {% else %}
+                    N/A
+                {% endif %}
+            </p>
         </div>
-        <div class="text-xs text-base-content/50">
-            Last week: {{ lw_dist }} km &middot;
-            {% if pct_dist is not None %}
-                {% if pct_dist > 0 %}+{% endif %}{{ pct_dist }}%
-            {% else %}
-                N/A
-            {% endif %}
-        </div>
-    </div>
 
-    <!-- Elevation — amber (matches Elevation chart) -->
-    <div class="card bg-base-100 shadow-lg border-l-4 border-l-amber-500 p-4">
-        <div class="text-xs font-semibold uppercase tracking-wider text-amber-500 mb-1">Elevation</div>
-        <div class="flex items-baseline gap-2 mb-1">
-            <span class="text-2xl font-bold">{{ tw_elev }}<span class="text-sm font-normal ml-1">m</span></span>
+        <!-- Elevation — amber (matches Elevation chart) -->
+        <div class="card-c metric" style="--spine:var(--c-elevation)">
+            <span class="metric-role" style="--role:var(--c-elevation)"></span>
+            <p class="lbl">Elevation</p>
+            <p class="metric-num">{{ tw_elev }}<span class="u">m</span></p>
+            <p class="metric-foot">
+                Last week: {{ lw_elev }} m &middot;
+                {% if pct_elev is not None %}
+                    <span class="delta {% if pct_elev > 0 %}up{% elif pct_elev < 0 %}down{% endif %}">{% if pct_elev > 0 %}+{% endif %}{{ pct_elev }}%</span>
+                {% else %}
+                    N/A
+                {% endif %}
+            </p>
         </div>
-        <div class="text-xs text-base-content/50">
-            Last week: {{ lw_elev }} m &middot;
-            {% if pct_elev is not None %}
-                {% if pct_elev > 0 %}+{% endif %}{{ pct_elev }}%
-            {% else %}
-                N/A
-            {% endif %}
-        </div>
-    </div>
 
-    <!-- Duration — emerald (matches Total Duration) -->
-    <div class="card bg-base-100 shadow-lg border-l-4 border-l-emerald-500 p-4">
-        <div class="text-xs font-semibold uppercase tracking-wider text-emerald-500 mb-1">Duration</div>
-        <div class="flex items-baseline gap-2 mb-1">
-            <span class="text-2xl font-bold">{{ tw_dur }}<span class="text-sm font-normal ml-1">hrs</span></span>
+        <!-- Duration — green (matches Total Duration) -->
+        <div class="card-c metric" style="--spine:var(--c-duration)">
+            <span class="metric-role" style="--role:var(--c-duration)"></span>
+            <p class="lbl">Duration</p>
+            <p class="metric-num">{{ tw_dur }}<span class="u">hrs</span></p>
+            <p class="metric-foot">
+                Last week: {{ lw_dur }} hrs &middot;
+                {% if pct_dur is not None %}
+                    <span class="delta {% if pct_dur > 0 %}up{% elif pct_dur < 0 %}down{% endif %}">{% if pct_dur > 0 %}+{% endif %}{{ pct_dur }}%</span>
+                {% else %}
+                    N/A
+                {% endif %}
+            </p>
         </div>
-        <div class="text-xs text-base-content/50">
-            Last week: {{ lw_dur }} hrs &middot;
-            {% if pct_dur is not None %}
-                {% if pct_dur > 0 %}+{% endif %}{{ pct_dur }}%
-            {% else %}
-                N/A
-            {% endif %}
-        </div>
-    </div>
 
-    <!-- TSS — purple (matches Avg TSS) -->
-    <div class="card bg-base-100 shadow-lg border-l-4 border-l-purple-500 p-4">
-        <div class="text-xs font-semibold uppercase tracking-wider text-purple-500 mb-1">TSS</div>
-        <div class="flex items-baseline gap-2 mb-1">
-            <span class="text-2xl font-bold">{{ tw_tss }}</span>
-        </div>
-        <div class="text-xs text-base-content/50">
-            Last week: {{ lw_tss }} &middot;
-            {% if pct_tss is not None %}
-                {% if pct_tss > 0 %}+{% endif %}{{ pct_tss }}%
-            {% else %}
-                N/A
-            {% endif %}
+        <!-- TSS — violet (matches Avg TSS) -->
+        <div class="card-c metric" style="--spine:var(--c-tss)">
+            <span class="metric-role" style="--role:var(--c-tss)"></span>
+            <p class="lbl">TSS</p>
+            <p class="metric-num">{{ tw_tss }}</p>
+            <p class="metric-foot">
+                Last week: {{ lw_tss }} &middot;
+                {% if pct_tss is not None %}
+                    <span class="delta {% if pct_tss > 0 %}up{% elif pct_tss < 0 %}down{% endif %}">{% if pct_tss > 0 %}+{% endif %}{{ pct_tss }}%</span>
+                {% else %}
+                    N/A
+                {% endif %}
+            </p>
         </div>
     </div>
-</div>
+</section>
 
 <!-- All Time Totals -->
-<h2 class="text-lg font-semibold text-base-content/80 mb-6">All Time Totals</h2>
-<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 mb-10">
-    <div class="stat bg-base-100 rounded-2xl shadow-xl border border-white/5 relative overflow-hidden group">
-        <div class="absolute inset-0 bg-gradient-to-br from-blue-500/10 to-transparent opacity-0 group-hover:opacity-100 transition-opacity"></div>
-        <div class="stat-figure text-blue-500">
-            <svg xmlns="http://www.w3.org/2000/svg" class="h-10 w-10" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6" /></svg>
+<section class="panel">
+    <div class="panel-head"><h2 class="panel-title disp">All Time Totals</h2></div>
+    <div class="stat-grid">
+        <div class="card-c metric" style="--spine:var(--c-distance)">
+            <span class="metric-role" style="--role:var(--c-distance)"></span>
+            <p class="lbl">Total Distance</p>
+            <p class="metric-num">{{ total_km }}<span class="u">km</span></p>
         </div>
-        <div class="stat-title font-medium">Total Distance</div>
-        <div class="stat-value text-blue-500">{{ total_km }} <span class="text-xl font-normal">km</span></div>
-    </div>
 
-    <div class="stat bg-base-100 rounded-2xl shadow-xl border border-white/5 relative overflow-hidden group">
-        <div class="absolute inset-0 bg-gradient-to-br from-amber-500/10 to-transparent opacity-0 group-hover:opacity-100 transition-opacity"></div>
-        <div class="stat-figure text-amber-500">
-            <svg xmlns="http://www.w3.org/2000/svg" class="h-10 w-10" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 21l7.5-7.5L15 18l6-9-18 12z" /></svg>
+        <div class="card-c metric" style="--spine:var(--c-elevation)">
+            <span class="metric-role" style="--role:var(--c-elevation)"></span>
+            <p class="lbl">Total Elevation</p>
+            <p class="metric-num">{{ total_elevation }}<span class="u">m</span></p>
         </div>
-        <div class="stat-title font-medium">Total Elevation</div>
-        <div class="stat-value text-amber-500">{{ total_elevation }} <span class="text-xl font-normal">m</span></div>
-    </div>
 
-    <div class="stat bg-base-100 rounded-2xl shadow-xl border border-white/5 relative overflow-hidden group">
-        <div class="absolute inset-0 bg-gradient-to-br from-emerald-500/10 to-transparent opacity-0 group-hover:opacity-100 transition-opacity"></div>
-        <div class="stat-figure text-emerald-500">
-            <svg xmlns="http://www.w3.org/2000/svg" class="h-10 w-10" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
+        <div class="card-c metric" style="--spine:var(--c-duration)">
+            <span class="metric-role" style="--role:var(--c-duration)"></span>
+            <p class="lbl">Total Duration</p>
+            <p class="metric-num">{{ total_duration }}<span class="u">hrs</span></p>
         </div>
-        <div class="stat-title font-medium">Total Duration</div>
-        <div class="stat-value text-emerald-500">{{ total_duration }} <span class="text-xl font-normal">hrs</span></div>
-    </div>
 
-    <div class="stat bg-base-100 rounded-2xl shadow-xl border border-white/5 relative overflow-hidden group">
-        <div class="absolute inset-0 bg-gradient-to-br from-purple-500/10 to-transparent opacity-0 group-hover:opacity-100 transition-opacity"></div>
-        <div class="stat-figure text-purple-500">
-            <svg xmlns="http://www.w3.org/2000/svg" class="h-10 w-10" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" /></svg>
+        <div class="card-c metric" style="--spine:var(--c-tss)">
+            <span class="metric-role" style="--role:var(--c-tss)"></span>
+            <p class="lbl">Avg TSS</p>
+            <p class="metric-num">{{ avg_tss }}</p>
         </div>
-        <div class="stat-title font-medium">Avg TSS</div>
-        <div class="stat-value text-purple-500">{{ avg_tss }}</div>
     </div>
-</div>
+</section>
 
 <!-- Weekly Charts -->
-<h2 class="text-lg font-semibold text-base-content/80 mb-6">Weekly Trends</h2>
-<div class="grid grid-cols-1 lg:grid-cols-2 gap-8 mb-8">
-    <div class="card bg-base-100 shadow-xl border border-white/5">
-        <div class="card-body">
-            <h2 class="card-title text-xl mb-4">Distance (km)</h2>
-            <canvas id="weeklyChart"></canvas>
+<section class="panel">
+    <div class="panel-head"><h2 class="panel-title disp">Weekly Trends</h2></div>
+    <div class="chart-grid">
+        <div class="card-c chart-card" style="--spine:var(--c-distance)">
+            <div class="panel-head"><h3 class="panel-title disp">Distance (km)</h3></div>
+            <div class="chart-frame"><canvas id="weeklyChart"></canvas></div>
         </div>
-    </div>
 
-    <div class="card bg-base-100 shadow-xl border border-white/5">
-        <div class="card-body">
-            <h2 class="card-title text-xl mb-4">Duration (hrs)</h2>
-            <canvas id="durationChart"></canvas>
+        <div class="card-c chart-card" style="--spine:var(--c-duration)">
+            <div class="panel-head"><h3 class="panel-title disp">Duration (hrs)</h3></div>
+            <div class="chart-frame"><canvas id="durationChart"></canvas></div>
         </div>
-    </div>
 
-    <div class="card bg-base-100 shadow-xl border border-white/5">
-        <div class="card-body">
-            <h2 class="card-title text-xl mb-4">Training Stress Score (TSS)</h2>
-            <canvas id="tssChart"></canvas>
+        <div class="card-c chart-card" style="--spine:var(--c-tss)">
+            <div class="panel-head"><h3 class="panel-title disp">Training Stress Score (TSS)</h3></div>
+            <div class="chart-frame"><canvas id="tssChart"></canvas></div>
         </div>
-    </div>
 
-    <div class="card bg-base-100 shadow-xl border border-white/5">
-        <div class="card-body">
-            <h2 class="card-title text-xl mb-4">Elevation Gain (m)</h2>
-            <canvas id="elevationChart"></canvas>
+        <div class="card-c chart-card" style="--spine:var(--c-elevation)">
+            <div class="panel-head"><h3 class="panel-title disp">Elevation Gain (m)</h3></div>
+            <div class="chart-frame"><canvas id="elevationChart"></canvas></div>
         </div>
     </div>
-</div>
+</section>
 
 <!-- Monthly Charts -->
-<h2 class="text-lg font-semibold text-base-content/80 mb-6">Monthly Trends</h2>
-<div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
-    <div class="card bg-base-100 shadow-xl border border-white/5">
-        <div class="card-body">
-            <h2 class="card-title text-xl mb-4">Monthly Distance (km)</h2>
-            <canvas id="monthlyChart"></canvas>
+<section class="panel">
+    <div class="panel-head"><h2 class="panel-title disp">Monthly Trends</h2></div>
+    <div class="chart-grid">
+        <div class="card-c chart-card" style="--spine:var(--c-distance)">
+            <div class="panel-head"><h3 class="panel-title disp">Monthly Distance (km)</h3></div>
+            <div class="chart-frame"><canvas id="monthlyChart"></canvas></div>
         </div>
     </div>
-</div>
+</section>
 
 <script>
+    // Role colours come from the theme tokens so cards, tables and charts agree.
+    const cssVar = (n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+    const ROLE = {
+        distance: cssVar('--c-distance'),
+        duration: cssVar('--c-duration'),
+        tss: cssVar('--c-tss'),
+        elevation: cssVar('--c-elevation'),
+    };
+    const rgba = (hex, a) => {
+        const n = parseInt(hex.replace('#', ''), 16);
+        return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${a})`;
+    };
+
     // Theme defaults for Chart.js
-    Chart.defaults.color = '#9ca3af';
-    Chart.defaults.font.family = "'Inter', sans-serif";
+    Chart.defaults.color = cssVar('--muted');
+    Chart.defaults.font.family = cssVar('--display');
+    Chart.defaults.font.size = 12;
+
+    const chartOptions = () => ({
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+            legend: { display: false },
+            tooltip: {
+                backgroundColor: cssVar('--card-2'),
+                borderColor: cssVar('--line-2'),
+                borderWidth: 1,
+                titleColor: cssVar('--text'),
+                bodyColor: cssVar('--muted'),
+                cornerRadius: 0,
+            }
+        },
+        scales: {
+            y: { beginAtZero: true, grid: { color: cssVar('--line') }, border: { display: false } },
+            x: { grid: { display: false }, border: { color: cssVar('--line-2') }, ticks: { maxTicksLimit: 8, maxRotation: 0, minRotation: 0 } }
+        }
+    });
     
     // Weekly Chart
     const ctxWeekly = document.getElementById('weeklyChart').getContext('2d');
@@ -182,22 +198,13 @@
             datasets: [{
                 label: 'Distance (km)',
                 data: {{ weekly_km|safe }},
-                backgroundColor: 'rgba(59, 130, 246, 0.5)',
-                borderColor: 'rgba(59, 130, 246, 1)',
+                backgroundColor: rgba(ROLE.distance, 0.5),
+                borderColor: ROLE.distance,
                 borderWidth: 1,
-                borderRadius: 4
+                borderRadius: 0
             }]
         },
-        options: {
-            responsive: true,
-            plugins: {
-                legend: { display: false }
-            },
-            scales: {
-                y: { beginAtZero: true, grid: { color: 'rgba(255,255,255,0.05)' } },
-                x: { grid: { display: false } }
-            }
-        }
+        options: chartOptions()
     });
 
     // Duration Chart
@@ -209,23 +216,14 @@
             datasets: [{
                 label: 'Duration (hrs)',
                 data: {{ weekly_duration|safe }},
-                backgroundColor: 'rgba(16, 185, 129, 0.1)',
-                borderColor: 'rgba(16, 185, 129, 1)',
+                backgroundColor: rgba(ROLE.duration, 0.1),
+                borderColor: ROLE.duration,
                 borderWidth: 2,
                 tension: 0.4,
                 fill: true
             }]
         },
-        options: {
-            responsive: true,
-            plugins: {
-                legend: { display: false }
-            },
-            scales: {
-                y: { beginAtZero: true, grid: { color: 'rgba(255,255,255,0.05)' } },
-                x: { grid: { display: false } }
-            }
-        }
+        options: chartOptions()
     });
 
     // Monthly Chart
@@ -237,22 +235,13 @@
             datasets: [{
                 label: 'Distance (km)',
                 data: {{ monthly_km|safe }},
-                backgroundColor: 'rgba(16, 185, 129, 0.5)',
-                borderColor: 'rgba(16, 185, 129, 1)',
+                backgroundColor: rgba(ROLE.distance, 0.5),
+                borderColor: ROLE.distance,
                 borderWidth: 1,
-                borderRadius: 4
+                borderRadius: 0
             }]
         },
-        options: {
-            responsive: true,
-            plugins: {
-                legend: { display: false }
-            },
-            scales: {
-                y: { beginAtZero: true, grid: { color: 'rgba(255,255,255,0.05)' } },
-                x: { grid: { display: false } }
-            }
-        }
+        options: chartOptions()
     });
 
     // TSS Chart
@@ -264,23 +253,14 @@
             datasets: [{
                 label: 'TSS',
                 data: {{ weekly_tss|safe }},
-                backgroundColor: 'rgba(168, 85, 247, 0.1)',
-                borderColor: 'rgba(168, 85, 247, 1)',
+                backgroundColor: rgba(ROLE.tss, 0.1),
+                borderColor: ROLE.tss,
                 borderWidth: 2,
                 tension: 0.4,
                 fill: true
             }]
         },
-        options: {
-            responsive: true,
-            plugins: {
-                legend: { display: false }
-            },
-            scales: {
-                y: { beginAtZero: true, grid: { color: 'rgba(255,255,255,0.05)' } },
-                x: { grid: { display: false } }
-            }
-        }
+        options: chartOptions()
     });
 
     // Elevation Chart
@@ -292,23 +272,14 @@
             datasets: [{
                 label: 'Elevation Gain (m)',
                 data: {{ weekly_elevation|safe }},
-                backgroundColor: 'rgba(245, 158, 11, 0.1)',
-                borderColor: 'rgba(245, 158, 11, 1)',
+                backgroundColor: rgba(ROLE.elevation, 0.1),
+                borderColor: ROLE.elevation,
                 borderWidth: 2,
                 tension: 0.4,
                 fill: true
             }]
         },
-        options: {
-            responsive: true,
-            plugins: {
-                legend: { display: false }
-            },
-            scales: {
-                y: { beginAtZero: true, grid: { color: 'rgba(255,255,255,0.05)' } },
-                x: { grid: { display: false } }
-            }
-        }
+        options: chartOptions()
     });
 </script>
 {% endblock %}
