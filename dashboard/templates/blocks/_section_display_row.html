@@ -11,20 +11,22 @@
     </td>
     <td>{{ section.start_date|date:"M d, Y" }}</td>
     <td>{{ section.end_date|date:"M d, Y" }}</td>
-    <td class="text-right">
-        <!-- Edit button — swaps this whole row for the inline edit form -->
-        <button class="btn btn-xs btn-ghost" hx-get="{% url 'block_section_edit' training_block.id %}?edit={{ section.id }}"
-                hx-target="#section-row-{{ section.id }}" hx-swap="outerHTML">
-            Edit
-        </button>
-        <form method="POST" action="{% url 'block_section_edit' training_block.id %}" class="inline">
-            {% csrf_token %}
-            <input type="hidden" name="action" value="delete">
-            <input type="hidden" name="section_id" value="{{ section.id }}">
-            <button type="submit" class="btn btn-xs btn-error btn-outline"
-                    onclick="return confirm('Delete section &quot;{{ section.name }}&quot;?')">
-                Delete
+    <td class="whitespace-nowrap text-right">
+        <div class="flex items-center gap-1 justify-end">
+            <!-- Edit button — swaps this whole row for the inline edit form -->
+            <button class="btn btn-xs btn-ghost" hx-get="{% url 'block_section_edit' training_block.id %}?edit={{ section.id }}"
+                    hx-target="#section-row-{{ section.id }}" hx-swap="outerHTML">
+                Edit
             </button>
-        </form>
+            <form hx-post="{% url 'block_section_edit' training_block.id %}"
+                  hx-target="#section-row-{{ section.id }}" hx-swap="outerHTML"
+                  hx-confirm="Delete section &quot;{{ section.name }}&quot;?"
+                  method="POST" action="{% url 'block_section_edit' training_block.id %}" class="inline">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="delete">
+                <input type="hidden" name="section_id" value="{{ section.id }}">
+                <button class="btn btn-xs btn-error btn-outline">Delete</button>
+            </form>
+        </div>
     </td>
 </tr>

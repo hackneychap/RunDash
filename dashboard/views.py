@@ -508,6 +508,7 @@ def block_section_edit(request, pk):
         from django.http import Http404
         raise Http404("Training block not found")
 
+    is_htmx = request.headers.get('HX-Request') == 'true'
     sections = training_block.sections.all().order_by('order')
     section_form = None
     form_error = None
@@ -564,7 +565,21 @@ def block_section_edit(request, pk):
             )
             if section_form.is_valid():
                 section_form.save()
+                if is_htmx:
+                    return render(request, 'blocks/_section_display_row.html', {
+                        'section': section,
+                        'training_block': training_block,
+                    })
                 return redirect('block_section_edit', pk=pk)
+            if is_htmx:
+                # NOTE: htmx only swaps 2xx responses by default — returning 422 here means the browser
+                # silently keeps the user's stale form and never shows the errors. Return 200 with the
+                # error-bearing row instead (verified in a real browser 2026-12-03).
+                return render(request, 'blocks/_section_edit_row.html', {
+                    'section': section,
+                    'form': section_form,
+                    'training_block': training_block,
+                })
             form_error = section_form.errors
 
         elif action == 'delete':
@@ -575,6 +590,8 @@ def block_section_edit(request, pk):
                 training_block=training_block,
             )
             section.delete()
+            if is_htmx:
+                return HttpResponse(status=200)
             return redirect('block_section_edit', pk=pk)
 
         elif action == 'reset':

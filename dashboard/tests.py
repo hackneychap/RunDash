@@ -914,6 +914,67 @@ class BlockSectionEditViewTests(TestCase):
         self.assertContains(response, section.name)
         self.assertNotContains(response, 'value="update"')
 
+    def test_htmx_update_returns_display_row(self):
+        """HTMX POST action=update returns only the saved display row."""
+        section = TrainingBlockSection.objects.get(training_block=self.block, order=0)
+        response = self.client.post(self.url, {
+            'action': 'update',
+            'section_id': str(section.pk),
+            'name': 'Renamed',
+            'start_date': section.start_date,
+            'end_date': section.end_date,
+            'order': section.order,
+        }, HTTP_HX_REQUEST='true')
+        self.assertEqual(response.status_code, 200)
+        self.assertNotContains(response, '<html')
+        self.assertContains(response, 'Renamed')
+        section.refresh_from_db()
+        self.assertEqual(section.name, 'Renamed')
+
+    def test_htmx_invalid_update_returns_edit_row_with_errors(self):
+        """HTMX POST with end_date before start_date returns the edit row with 422."""
+        section = TrainingBlockSection.objects.get(training_block=self.block, order=0)
+        original_name = section.name
+        response = self.client.post(self.url, {
+            'action': 'update',
+            'section_id': str(section.pk),
+            'name': 'Renamed',
+            'start_date': section.start_date,
+            'end_date': datetime.date(2025, 12, 1),
+            'order': section.order,
+        }, HTTP_HX_REQUEST='true')
+        # htmx only swaps 2xx by default, so the error row must come back 200 — the errors are in the body.
+        self.assertEqual(response.status_code, 200)
+        self.assertNotContains(response, '<html')
+        self.assertContains(response, 'name="action"')
+        self.assertContains(response, 'must be after start date')
+        section.refresh_from_db()
+        self.assertEqual(section.name, original_name)
+
+    def test_non_htmx_update_still_redirects(self):
+        """Non-HTMX POST action=update keeps the PRG redirect."""
+        section = TrainingBlockSection.objects.get(training_block=self.block, order=0)
+        response = self.client.post(self.url, {
+            'action': 'update',
+            'section_id': str(section.pk),
+            'name': 'Renamed',
+            'start_date': section.start_date,
+            'end_date': section.end_date,
+            'order': section.order,
+        })
+        self.assertEqual(response.status_code, 302)
+
+    def test_htmx_delete_removes_row(self):
+        """HTMX POST action=delete returns an empty body and deletes the section."""
+        section = TrainingBlockSection.objects.get(training_block=self.block, order=1)
+        response = self.client.post(self.url, {
+            'action': 'delete',
+            'section_id': str(section.pk),
+        }, HTTP_HX_REQUEST='true')
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.content.decode().strip(), '')
+        self.assertFalse(TrainingBlockSection.objects.filter(pk=section.pk).exists())
+
 
     def test_end_date_before_start_date_raises_validation_error(self):
         """end_date < start_date → raises ValidationError."""

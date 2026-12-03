@@ -23,12 +23,14 @@
             {% csrf_token %}
             <input type="hidden" name="action" value="update">
             <input type="hidden" name="section_id" value="{{ section.id }}">
-            <button type="submit" class="btn btn-xs btn-primary">Save</button>
-            <button type="button" class="btn btn-xs btn-ghost"
-                    hx-get="{% url 'block_section_edit' training_block.id %}?view={{ section.id }}"
-                    hx-target="#section-row-{{ section.id }}" hx-swap="outerHTML">
-                Cancel
-            </button>
+            <div class="flex items-center gap-1 justify-end">
+                <button type="submit" class="btn btn-xs btn-primary">Save</button>
+                <button type="button" class="btn btn-xs btn-ghost"
+                        hx-get="{% url 'block_section_edit' training_block.id %}?view={{ section.id }}"
+                        hx-target="#section-row-{{ section.id }}" hx-swap="outerHTML">
+                    Cancel
+                </button>
+            </div>
         </form>
     </td>
 </tr>
