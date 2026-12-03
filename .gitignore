@@ -23,6 +23,11 @@ var/
 # Virtual Environment
 venv/
 ENV/
+venv_test/
+
+# Worktrees + IDE
+.worktrees/
+.idea/
 
 # Django
 *.log
