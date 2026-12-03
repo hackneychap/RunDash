@@ -305,9 +305,8 @@ def block_compare(request):
     The race date is the anchor - we count backwards from it.
     Both blocks are plotted on the same 'weeks out from race' axis.
     """
-    from .models import TrainingBlock, TrainingBlockSection, RunActivity
-    from datetime import timedelta
-    
+    from .models import TrainingBlock, RunActivity
+
     today = date.today()
     
     # Get all blocks ordered by start date
