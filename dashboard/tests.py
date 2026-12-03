@@ -1200,6 +1200,13 @@ class BlockDetailBRaceButtonsTests(TestCase):
             feeling='Good',
         )
 
+    def test_block_detail_edit_block_link_present(self):
+        """Block detail page contains a link to edit the training block."""
+        response = self.client.get(reverse('block_detail', kwargs={'block_id': self.block.pk}))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, reverse('block_edit', args=[self.block.pk]))
+        self.assertContains(response, 'Edit Block')
+
     def test_block_detail_add_b_race_button_present(self):
         """Block detail page contains 'Add B Race' button with correct HTMX URL."""
         response = self.client.get(reverse('block_detail', kwargs={'block_id': self.block.pk}))
