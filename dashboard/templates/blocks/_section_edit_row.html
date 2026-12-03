@@ -1,21 +1,21 @@
-<tr id="section-row-{{ section.id }}" class="bg-base-200">
-    <td>
+<tr id="section-row-{{ section.id }}" class="is-editing">
+    <td class="num ed-order">
         {{ form.order }}
         {{ form.order.errors }}
     </td>
-    <td>
+    <td class="ed-name">
         {{ form.name }}
         {{ form.name.errors }}
     </td>
-    <td>
+    <td class="num ed-date">
         {{ form.start_date }}
         {{ form.start_date.errors }}
     </td>
-    <td>
+    <td class="num ed-date">
         {{ form.end_date }}
         {{ form.end_date.errors }}
     </td>
-    <td class="text-right">
+    <td class="num">
         <form hx-post="{% url 'block_section_edit' training_block.id %}"
               hx-target="#section-row-{{ section.id }}" hx-swap="outerHTML"
               hx-include="#section-row-{{ section.id }} input"
@@ -23,9 +23,9 @@
             {% csrf_token %}
             <input type="hidden" name="action" value="update">
             <input type="hidden" name="section_id" value="{{ section.id }}">
-            <div class="flex items-center gap-1 justify-end">
-                <button type="submit" class="btn btn-xs btn-primary">Save</button>
-                <button type="button" class="btn btn-xs btn-ghost"
+            <div class="row-acts">
+                <button type="submit" class="btn-c is-small">Save</button>
+                <button type="button" class="link-quiet"
                         hx-get="{% url 'block_section_edit' training_block.id %}?view={{ section.id }}"
                         hx-target="#section-row-{{ section.id }}" hx-swap="outerHTML">
                     Cancel

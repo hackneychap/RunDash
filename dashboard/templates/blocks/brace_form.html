@@ -1,20 +1,19 @@
 <!-- DaisyUI modal for adding a B race -->
 <!-- Open via: hx-get="{% url 'brace_add' training_block.pk %}" hx-target="#brace-modal" hx-swap="innerHTML" -->
 <div id="brace-modal" class="modal modal-open">
-  <div class="modal-box max-w-xl relative">
+  <div class="modal-box brace-box max-w-xl relative">
     <!-- Close button (X) — type="button" + JS, NOT <form method="dialog"> which only works on native <dialog> -->
     <button type="button"
-            class="btn btn-sm btn-circle btn-ghost absolute right-2 top-2"
+            class="btn btn-sm btn-ghost absolute right-2 top-2 brace-close"
             aria-label="Close"
             onclick="closeBraceModal()">✕</button>
 
-    <h3 class="font-bold text-lg mb-4">Add B Race</h3>
+    <h3 class="panel-title disp brace-title">Add B Race</h3>
 
     <!-- Date picker for from-run mode: when a date is chosen, the recent-runs dropdown appears. -->
     <div class="mb-4">
       <label class="label" for="brace-date-input">
         <span class="label-text">Race date</span>
-        <span class="label-text-alt text-xs text-base-content/60">Pick a date to pre-fill from a recent run, or enter a future date for a planned B race</span>
       </label>
       <input type="date"
              id="brace-date-input"
@@ -27,6 +26,7 @@
              hx-trigger="change"
              hx-include="none"
              autofocus />
+      <p class="field-help">Pick a date to pre-fill from a recent run, or enter a future date for a planned B race</p>
     </div>
 
     <!-- Recent runs dropdown (rendered when ?date= was provided) -->
@@ -57,7 +57,7 @@
 
       <!-- Non-field form errors -->
       {% if form.non_field_errors %}
-      <div class="alert alert-error mb-4 text-sm" role="alert">
+      <div class="form-alert mb-4" role="alert">
         {% for error in form.non_field_errors %}{{ error }}{% endfor %}
       </div>
       {% endif %}
@@ -66,19 +66,19 @@
         <div>
           <label class="label" for="id_name"><span class="label-text">Race name</span></label>
           {{ form.name }}
-          {% if form.name.errors %}<p class="text-error text-sm mt-1">{% for error in form.name.errors %}{{ error }}{% endfor %}</p>{% endif %}
+          {% if form.name.errors %}<p class="field-error">{% for error in form.name.errors %}{{ error }}{% endfor %}</p>{% endif %}
         </div>
 
         <div class="grid grid-cols-2 gap-4">
           <div>
             <label class="label" for="id_date"><span class="label-text">Date</span></label>
             {{ form.date }}
-            {% if form.date.errors %}<p class="text-error text-sm mt-1">{% for error in form.date.errors %}{{ error }}{% endfor %}</p>{% endif %}
+            {% if form.date.errors %}<p class="field-error">{% for error in form.date.errors %}{{ error }}{% endfor %}</p>{% endif %}
           </div>
           <div>
             <label class="label" for="id_distance_km"><span class="label-text">Distance (km)</span></label>
             {{ form.distance_km }}
-            {% if form.distance_km.errors %}<p class="text-error text-sm mt-1">{% for error in form.distance_km.errors %}{{ error }}{% endfor %}</p>{% endif %}
+            {% if form.distance_km.errors %}<p class="field-error">{% for error in form.distance_km.errors %}{{ error }}{% endfor %}</p>{% endif %}
           </div>
         </div>
 
@@ -96,10 +96,10 @@
       <!-- Hidden field to carry linked_run_id for from-run mode -->
       {{ form.linked_run_id }}
 
-      <div class="modal-action">
+      <div class="modal-action items-center">
         <!-- type="button" + JS, NOT <form method="dialog"> (which only works on native <dialog>) -->
-        <button type="button" class="btn btn-ghost" onclick="closeBraceModal()">Cancel</button>
-        <button type="submit" class="btn btn-primary">Save B Race</button>
+        <button type="button" class="link-quiet" onclick="closeBraceModal()">Cancel</button>
+        <button type="submit" class="btn-c">Save B Race</button>
       </div>
     </form>
   </div>
@@ -107,9 +107,14 @@
 </div>
 
 <script>
+  // Clear the container rather than removing it: the swap target is the
+  // container div on the block detail page, and getElementById resolves to
+  // that container (the fragment and container share an id), so removing it
+  // would leave hx-target="#brace-modal" pointing at nothing and the modal
+  // would never reopen. Emptying it keeps the target alive.
   function closeBraceModal() {
     const modal = document.getElementById('brace-modal');
-    if (modal) modal.remove();
+    if (modal) modal.innerHTML = '';
   }
 
   // Pre-fill form fields when user selects a run from the dropdown

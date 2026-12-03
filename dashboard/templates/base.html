@@ -378,6 +378,58 @@
         @media (max-width: 720px) {
             .sel-grid { grid-template-columns: 1fr; }
         }
+
+        /* ---------- edit surface (D4) ---------- */
+        a.seg-btn, a.btn-c { display: inline-block; text-decoration: none; }
+        .btn-c.is-small { padding: 5px 10px; }
+        .btn-c-outline {
+            font-family: var(--display); font-weight: 700; font-size: 12px;
+            letter-spacing: .14em; text-transform: uppercase;
+            background: transparent; color: var(--accent); border: 1px solid var(--accent); border-radius: 0;
+            padding: 7px 13px; cursor: pointer; text-decoration: none; display: inline-block;
+        }
+        .btn-c-outline:hover { background: rgba(255,90,54,.08); }
+
+        button.link-quiet {
+            background: none; border: 0; border-bottom: 1px solid var(--line-2); border-radius: 0;
+            padding: 0 0 2px; margin: 0; cursor: pointer;
+        }
+        .link-quiet.danger { color: var(--accent); border-bottom-color: rgba(255,90,54,.45); }
+        .link-quiet.danger:hover { color: #FF7455; border-bottom-color: var(--accent); }
+        .row-acts { display: flex; align-items: center; justify-content: flex-end; gap: var(--s-4); }
+
+        .card-head { padding: var(--s-4) var(--s-5) 0; }
+        .card-c.is-destructive { border-top: 2px solid var(--accent); }
+        .warn-copy { margin: 0 0 var(--s-4); color: var(--muted); font-size: 14px; }
+        .warn-strong { color: var(--accent); font-weight: 700; }
+        .form-alert { border: 1px solid var(--accent); padding: var(--s-3) var(--s-4); font-size: 13.5px; color: var(--text); }
+        .errorlist { list-style: none; margin: var(--s-1) 0 0; padding: 0; font-size: 12.5px; color: var(--accent); }
+
+        .tbl .sec-title {
+            font-family: var(--display); font-weight: 700; font-size: 15px;
+            letter-spacing: .04em; text-transform: uppercase; color: var(--text);
+        }
+        .tbl .sec-idx { color: var(--faint); }
+        .tbl tbody tr.is-muted td { color: var(--muted); }
+        .tbl tbody tr.is-editing td { background: var(--card-2); }
+        .tbl tbody tr.is-editing td:first-child { box-shadow: inset 3px 0 0 var(--accent); }
+        .tbl .ed-order .input { width: 84px; }
+        .tbl .ed-date .input { min-width: 150px; }
+        .tbl .ed-name .input { min-width: 180px; }
+
+        .brace-box {
+            background: var(--card); border: 1px solid var(--line-2); border-radius: 0;
+            padding: var(--s-5); box-shadow: none; color: var(--text);
+        }
+        .brace-close.btn {
+            height: auto; min-height: 0; padding: 2px 8px; background: transparent; border-radius: 0;
+            font-family: var(--display); font-weight: 700; font-size: 14px; color: var(--muted);
+        }
+        .brace-close.btn:hover { color: var(--text); background: transparent; }
+        .brace-title { margin: 0 0 var(--s-4); }
+        .brace-facts { margin: 0; }
+        .brace-facts p { margin: 0 0 var(--s-2); }
+        .brace-facts .lbl { display: inline-block; width: 84px; }
     </style>
 </head>
 <body>

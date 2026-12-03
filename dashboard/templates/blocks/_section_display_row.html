@@ -1,20 +1,12 @@
 <tr id="section-row-{{ section.id }}"{% if oob %} hx-swap-oob="true"{% endif %}>
-    <td class="font-mono text-sm">{{ section.order }}</td>
-    <td>
-        <span class="badge badge-lg
-            {% if section.name == 'Base' %}badge-info
-            {% elif section.name == 'Race Specific' %}badge-warning
-            {% elif section.name == 'Taper' %}badge-success
-            {% else %}badge-primary{% endif %}">
-            {{ section.name }}
-        </span>
-    </td>
-    <td>{{ section.start_date|date:"M d, Y" }}</td>
-    <td>{{ section.end_date|date:"M d, Y" }}</td>
-    <td class="whitespace-nowrap text-right">
-        <div class="flex items-center gap-1 justify-end">
+    <td class="num sec-idx">{{ section.order }}</td>
+    <td class="sec-title">{{ section.name }}</td>
+    <td class="num">{{ section.start_date|date:"d M Y" }}</td>
+    <td class="num">{{ section.end_date|date:"d M Y" }}</td>
+    <td class="num">
+        <div class="row-acts">
             <!-- Edit button — swaps this whole row for the inline edit form -->
-            <button class="btn btn-xs btn-ghost" hx-get="{% url 'block_section_edit' training_block.id %}?edit={{ section.id }}"
+            <button class="link-quiet" hx-get="{% url 'block_section_edit' training_block.id %}?edit={{ section.id }}"
                     hx-target="#section-row-{{ section.id }}" hx-swap="outerHTML">
                 Edit
             </button>
@@ -25,7 +17,7 @@
                 {% csrf_token %}
                 <input type="hidden" name="action" value="delete">
                 <input type="hidden" name="section_id" value="{{ section.id }}">
-                <button class="btn btn-xs btn-error btn-outline">Delete</button>
+                <button class="link-quiet danger">Delete</button>
             </form>
         </div>
     </td>

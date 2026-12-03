@@ -1,93 +1,83 @@
 {% extends 'base.html' %}
 
 {% block content %}
-<div class="max-w-3xl mx-auto">
-    <div class="mb-6">
-        <a href="{% url 'block_detail' training_block.id %}" class="btn btn-ghost btn-sm">
-            <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7" />
-            </svg>
-            Back to {{ training_block.name }}
-        </a>
+<div class="page-head">
+    <div>
+        <h1 class="page-title disp">Edit block details</h1>
+        <p class="page-sub">Update the training block and A race details. Changing the race date will also update the block end date.</p>
     </div>
-
-    {% include 'blocks/_edit_tabs.html' with active_tab='details' %}
-
-    <h1 class="text-3xl font-bold mb-2">Edit Block Details</h1>
-    <p class="text-base-content/70 mb-6">Update the training block and A race details. Changing the race date will also update the block end date.</p>
-
-    <form method="post" class="space-y-6">
-        {% csrf_token %}
-
-        <div class="card bg-base-100 shadow-xl border border-white/5">
-            <div class="card-body">
-                <h2 class="card-title text-xl mb-4">
-                    <span class="badge badge-primary">A Race</span>
-                    The race you're training for
-                </h2>
-                <div class="space-y-4">
-                    <div>
-                        <label class="label"><span class="label-text">Race name</span></label>
-                        {{ form.a_race_name }}
-                        {% if form.a_race_name.errors %}<p class="text-error text-sm mt-1">{% for error in form.a_race_name.errors %}{{ error }}{% endfor %}</p>{% endif %}
-                    </div>
-                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                        <div>
-                            <label class="label"><span class="label-text">Race date</span></label>
-                            {{ form.a_race_date }}
-                            <p class="text-xs text-base-content/50 mt-1">Changing this will also update the block end date</p>
-                            {% if form.a_race_date.errors %}<p class="text-error text-sm mt-1">{% for error in form.a_race_date.errors %}{{ error }}{% endfor %}</p>{% endif %}
-                        </div>
-                        <div>
-                            <label class="label"><span class="label-text">Goal time (optional)</span></label>
-                            {{ form.a_race_goal_time }}
-                        </div>
-                    </div>
-                    <div>
-                        <label class="label"><span class="label-text">Post-race feeling (optional)</span></label>
-                        {{ form.a_race_feeling }}
-                    </div>
-                    <div>
-                        <label class="label"><span class="label-text">Notes (optional)</span></label>
-                        {{ form.a_race_notes }}
-                    </div>
-                </div>
-            </div>
-        </div>
-
-        <div class="card bg-base-100 shadow-xl border border-white/5">
-            <div class="card-body">
-                <h2 class="card-title text-xl mb-4">
-                    <span class="badge badge-accent">Training Block</span>
-                    When the prep starts and ends
-                </h2>
-                <div class="space-y-4">
-                    <div>
-                        <label class="label"><span class="label-text">Block name</span></label>
-                        {{ form.name }}
-                        {% if form.name.errors %}<p class="text-error text-sm mt-1">{% for error in form.name.errors %}{{ error }}{% endfor %}</p>{% endif %}
-                    </div>
-                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                        <div>
-                            <label class="label"><span class="label-text">Start date</span></label>
-                            {{ form.start_date }}
-                            {% if form.start_date.errors %}<p class="text-error text-sm mt-1">{% for error in form.start_date.errors %}{{ error }}{% endfor %}</p>{% endif %}
-                        </div>
-                        <div>
-                            <label class="label"><span class="label-text">End date</span></label>
-                            {{ form.end_date }}
-                            <p class="text-xs text-base-content/50 mt-1">Auto-filled from race date; override only if needed</p>
-                            {% if form.end_date.errors %}<p class="text-error text-sm mt-1">{% for error in form.end_date.errors %}{{ error }}{% endfor %}</p>{% endif %}
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
-
-        <div class="flex justify-end gap-3">
-            <a href="{% url 'block_detail' training_block.id %}" class="btn btn-ghost">Cancel</a>
-            <button type="submit" class="btn btn-primary">Save Changes</button>
-        </div>
-    </form>
+    <a href="{% url 'block_detail' training_block.id %}" class="link-quiet">Back to {{ training_block.name }}</a>
 </div>
+
+{% include 'blocks/_edit_tabs.html' with active_tab='details' %}
+
+<form method="post" class="space-y-6">
+    {% csrf_token %}
+
+    <section class="card-c form-panel">
+        <div class="panel-head">
+            <h2 class="panel-title disp">A race</h2>
+            <p class="panel-note">The race you're training for</p>
+        </div>
+        <div class="space-y-4">
+            <div>
+                <label class="label"><span class="label-text">Race name</span></label>
+                {{ form.a_race_name }}
+                {% if form.a_race_name.errors %}<p class="field-error">{% for error in form.a_race_name.errors %}{{ error }}{% endfor %}</p>{% endif %}
+            </div>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                    <label class="label"><span class="label-text">Race date</span></label>
+                    {{ form.a_race_date }}
+                    <p class="field-help">Changing this will also update the block end date</p>
+                    {% if form.a_race_date.errors %}<p class="field-error">{% for error in form.a_race_date.errors %}{{ error }}{% endfor %}</p>{% endif %}
+                </div>
+                <div>
+                    <label class="label"><span class="label-text">Goal time (optional)</span></label>
+                    {{ form.a_race_goal_time }}
+                </div>
+            </div>
+            <div>
+                <label class="label"><span class="label-text">Post-race feeling (optional)</span></label>
+                {{ form.a_race_feeling }}
+            </div>
+            <div>
+                <label class="label"><span class="label-text">Notes (optional)</span></label>
+                {{ form.a_race_notes }}
+            </div>
+        </div>
+    </section>
+
+    <section class="card-c form-panel">
+        <div class="panel-head">
+            <h2 class="panel-title disp">Training block</h2>
+            <p class="panel-note">When the prep starts and ends</p>
+        </div>
+        <div class="space-y-4">
+            <div>
+                <label class="label"><span class="label-text">Block name</span></label>
+                {{ form.name }}
+                {% if form.name.errors %}<p class="field-error">{% for error in form.name.errors %}{{ error }}{% endfor %}</p>{% endif %}
+            </div>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                    <label class="label"><span class="label-text">Start date</span></label>
+                    {{ form.start_date }}
+                    {% if form.start_date.errors %}<p class="field-error">{% for error in form.start_date.errors %}{{ error }}{% endfor %}</p>{% endif %}
+                </div>
+                <div>
+                    <label class="label"><span class="label-text">End date</span></label>
+                    {{ form.end_date }}
+                    <p class="field-help">Auto-filled from race date; override only if needed</p>
+                    {% if form.end_date.errors %}<p class="field-error">{% for error in form.end_date.errors %}{{ error }}{% endfor %}</p>{% endif %}
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <div class="flex justify-end items-center gap-5">
+        <a href="{% url 'block_detail' training_block.id %}" class="link-quiet">Cancel</a>
+        <button type="submit" class="btn-c">Save Changes</button>
+    </div>
+</form>
 {% endblock %}

@@ -2,127 +2,106 @@
 {% block content %}
 
 <!-- Page Header -->
-<div class="flex flex-col md:flex-row justify-between items-start md:items-center mb-8 gap-4">
+<div class="page-head">
     <div>
-        <h1 class="text-3xl font-bold tracking-tight">Sections: {{ training_block.name }}</h1>
-        <p class="text-base-content/70 mt-1">
-            {{ training_block.start_date|date:"M d, Y" }} — {{ training_block.end_date|date:"M d, Y" }}
-        </p>
+        <h1 class="page-title disp">Sections: {{ training_block.name }}</h1>
+        <p class="page-sub">{{ training_block.start_date|date:"d M Y" }} &ndash; {{ training_block.end_date|date:"d M Y" }}</p>
     </div>
-    <a href="{% url 'block_detail' training_block.id %}" class="btn btn-ghost btn-sm">
-        <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18" />
-        </svg>
-        Back to Block
-    </a>
+    <a href="{% url 'block_detail' training_block.id %}" class="link-quiet">Back to block</a>
 </div>
 
 {% include 'blocks/_edit_tabs.html' with active_tab='sections' %}
 
 <!-- Existing Sections -->
-<div class="card bg-base-100 shadow-xl border border-white/5 mb-8">
-    <div class="card-body">
-        <h2 class="card-title text-xl mb-4">
-            <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 text-info" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
-            </svg>
-            Training Sections
-        </h2>
-
-        {% if sections %}
-        <div class="overflow-x-auto">
-            <table class="table table-zebra w-full">
-                <thead>
-                    <tr>
-                        <th>Order</th>
-                        <th>Name</th>
-                        <th>Start Date</th>
-                        <th>End Date</th>
-                        <th class="w-44 whitespace-nowrap text-right">Actions</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    {% for section in sections %}
-                    {% include "blocks/_section_display_row.html" %}
-                    {% endfor %}
-                </tbody>
-            </table>
-        </div>
-        {% else %}
-        <div class="text-center py-6 space-y-3">
-            <p class="text-base-content/60">No sections defined yet.</p>
-            <form method="POST" action="{% url 'block_section_reset_confirm' training_block.id %}">
-                {% csrf_token %}
-                <button type="submit" class="btn btn-sm btn-primary">Create default sections</button>
-            </form>
-        </div>
-        {% endif %}
+<section class="card-c panel">
+    <div class="panel-head card-head">
+        <h2 class="panel-title disp">Training sections</h2>
+        <p class="panel-note">{{ sections|length }} section{{ sections|length|pluralize }}</p>
     </div>
-</div>
 
-<!-- Add Section Form -->
-<div class="card bg-base-100 shadow-xl border border-white/5 mb-8">
-    <div class="card-body">
-        <h2 class="card-title text-xl mb-4">
-            <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 text-primary" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4" />
-            </svg>
-            Add Section
-        </h2>
-
-        {% if form_error %}
-        <div class="alert alert-error mb-4">
-            <span>{{ form_error }}</span>
-        </div>
-        {% endif %}
-
-        <form method="POST" action="{% url 'block_section_edit' training_block.id %}">
+    {% if sections %}
+    <div class="tbl-wrap">
+        <table class="tbl">
+            <thead>
+                <tr>
+                    <th class="num">Order</th>
+                    <th>Name</th>
+                    <th class="num">Start date</th>
+                    <th class="num">End date</th>
+                    <th class="num">Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for section in sections %}
+                {% include "blocks/_section_display_row.html" %}
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <div class="blk-empty">
+        <p class="blk-empty-copy">No sections defined yet.</p>
+        <form method="POST" action="{% url 'block_section_reset_confirm' training_block.id %}">
             {% csrf_token %}
-            <input type="hidden" name="action" value="add">
-            <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
-                <div class="form-control">
-                    <label class="label"><span class="label-text">Name</span></label>
-                    <input type="text" name="name" class="input input-bordered w-full"
-                           placeholder="e.g. Base, Race Specific, Taper" required>
-                </div>
-                <div class="form-control">
-                    <label class="label"><span class="label-text">Order</span></label>
-                    <input type="number" name="order" class="input input-bordered w-full"
-                           placeholder="0" min="0" required>
-                </div>
-                <div class="form-control">
-                    <label class="label"><span class="label-text">Start Date</span></label>
-                    <input type="date" name="start_date" class="input input-bordered w-full" required>
-                </div>
-                <div class="form-control">
-                    <label class="label"><span class="label-text">End Date</span></label>
-                    <input type="date" name="end_date" class="input input-bordered w-full" required>
-                </div>
-            </div>
-            <div class="mt-4">
-                <button type="submit" class="btn btn-primary">Add Section</button>
-            </div>
+            <button type="submit" class="btn-c">Create default sections</button>
         </form>
     </div>
-</div>
+    {% endif %}
+</section>
+
+<!-- Add Section Form -->
+<section class="card-c form-panel panel">
+    <div class="panel-head">
+        <h2 class="panel-title disp">Add section</h2>
+    </div>
+
+    {% if form_error %}
+    <div class="form-alert mb-4" role="alert">
+        <span>{{ form_error }}</span>
+    </div>
+    {% endif %}
+
+    <form method="POST" action="{% url 'block_section_edit' training_block.id %}">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="add">
+        <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
+            <div>
+                <label class="label"><span class="label-text">Name</span></label>
+                <input type="text" name="name" class="input input-bordered w-full"
+                       placeholder="e.g. Base, Race Specific, Taper" required>
+            </div>
+            <div>
+                <label class="label"><span class="label-text">Order</span></label>
+                <input type="number" name="order" class="input input-bordered w-full"
+                       placeholder="0" min="0" required>
+            </div>
+            <div>
+                <label class="label"><span class="label-text">Start date</span></label>
+                <input type="date" name="start_date" class="input input-bordered w-full" required>
+            </div>
+            <div>
+                <label class="label"><span class="label-text">End date</span></label>
+                <input type="date" name="end_date" class="input input-bordered w-full" required>
+            </div>
+        </div>
+        <div class="flex justify-end items-center mt-4">
+            <button type="submit" class="btn-c">Add Section</button>
+        </div>
+    </form>
+</section>
 
 <!-- Reset to Default — links to confirmation page (destructive action) -->
-<div class="card bg-base-100 shadow-xl border border-white/5">
-    <div class="card-body">
-        <h2 class="card-title text-xl mb-2">
-            <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 text-warning" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
-            </svg>
-            Reset to Default
-        </h2>
-        <p class="text-base-content/70 text-sm mb-4">
-            Deletes all existing sections and regenerates the standard Base / Race Specific / Taper structure.
-            <strong class="text-warning">This cannot be undone.</strong>
-        </p>
-        <a href="{% url 'block_section_reset_confirm' training_block.id %}" class="btn btn-warning btn-sm self-start">
-            Reset to Default Sections
-        </a>
+<section class="card-c is-destructive form-panel panel">
+    <div class="panel-head">
+        <h2 class="panel-title disp">Reset to default</h2>
     </div>
-</div>
+    <p class="warn-copy">
+        Deletes all existing sections and regenerates the standard Base / Race Specific / Taper structure.
+        <strong class="warn-strong">This cannot be undone.</strong>
+    </p>
+    <a href="{% url 'block_section_reset_confirm' training_block.id %}" class="btn-c-outline">
+        Reset to Default Sections
+    </a>
+</section>
 
 {% endblock %}
